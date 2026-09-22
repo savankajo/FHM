@@ -38,6 +38,8 @@ enum RsvpStatus {
 enum NotificationType {
   REMINDER
   INVITATION
+  FRIEND
+  VERSE
   MESSAGE
   LIVE
   MEDIA

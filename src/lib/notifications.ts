@@ -7,6 +7,8 @@ import { sendPushToDevices } from '@/lib/push';
 export const NOTIFICATION_DEFAULTS = {
   reminders: true,
   invitations: true,
+  friends: true,
+  verses: true,
   messages: true,
   live: true,
   media: true,
@@ -197,6 +199,32 @@ export async function notifyEventInvitation(event: { id: string; title: string }
   });
 }
 
+export async function notifyFriendRequest(input: { requestId: string; requesterId: string; requesterName: string; recipientId: string }) {
+  const recipients = await prisma.user.findMany({
+    where: { id: input.recipientId, accountStatus: 'ACTIVE', blocksMade: { none: { blockedId: input.requesterId } } },
+    select: { id: true, notificationPreferences: true, pushDevices: { where: { disabledAt: null }, select: { token: true } } },
+  });
+  return notifyRecipients(recipients, 'friends', {
+    type: 'FRIEND',
+    title: 'New friend request',
+    body: `${input.requesterName} sent you a friend request.`,
+    href: '/messages',
+    dedupePrefix: `friend-request:${input.requestId}`,
+  });
+}
+
+export async function notifyVerseOfTheDay(date = new Date()) {
+  const recipients = await activeUsersForAudience([]);
+  const dayKey = date.toISOString().slice(0, 10);
+  return notifyRecipients(recipients, 'verses', {
+    type: 'VERSE',
+    title: 'Verse of the Day',
+    body: 'Take a moment to read today’s Scripture and reflect.',
+    href: '/',
+    dedupePrefix: `verse-of-the-day:${dayKey}`,
+  });
+}
+
 export async function notifyLiveStarted(live: { id: string; url: string }) {
   const recipients = await activeUsersForAudience([]);
   return notifyRecipients(recipients, 'live', {
@@ -227,29 +255,41 @@ export async function notifyNewMedia(input: {
 }
 
 export async function sendUpcomingEventReminders(now = new Date()) {
-  const reminderCutoff = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-  const events = await prisma.event.findMany({
-    where: { startTime: { gt: now, lte: reminderCutoff } },
-    select: { id: true, title: true, startTime: true, visibility: true, teams: { select: { id: true } } },
-  });
-
+  const windows = [
+    { key: '3d', milliseconds: 3 * 24 * 60 * 60 * 1000, body: 'This event is in three days. Tap to view the details.' },
+    { key: '24h', milliseconds: 24 * 60 * 60 * 1000, body: 'This event starts in 24 hours. Tap to view the details.' },
+    { key: '2h', milliseconds: 2 * 60 * 60 * 1000, body: 'This event starts within the next two hours. Tap to view the details.' },
+  ] as const;
+  const runWindowMilliseconds = 10 * 60 * 1000;
+  let eventCount = 0;
   let recipientCount = 0;
-  for (const event of events) {
-    const recipients = event.visibility === 'TEAM'
-      ? await prisma.user.findMany({
-          where: { accountStatus: 'ACTIVE', eventInvitations: { some: { eventId: event.id } } },
-          select: { id: true, notificationPreferences: true, pushDevices: { where: { disabledAt: null }, select: { token: true } } },
-        })
-      : await activeUsersForAudience([]);
-    recipientCount += await notifyRecipients(recipients, 'reminders', {
-      type: 'REMINDER',
-      title: `Coming up: ${event.title}`,
-      body: 'This event starts within the next two hours. Tap to view the details.',
-      href: `/events/${event.id}`,
-      eventId: event.id,
-      dedupePrefix: `event-reminder:${event.id}:${event.startTime?.toISOString()}`,
+
+  for (const reminder of windows) {
+    const start = new Date(now.getTime() + reminder.milliseconds - runWindowMilliseconds);
+    const end = new Date(now.getTime() + reminder.milliseconds + runWindowMilliseconds);
+    const events = await prisma.event.findMany({
+      where: { startTime: { gte: start, lte: end } },
+      select: { id: true, title: true, startTime: true, visibility: true },
     });
+    eventCount += events.length;
+
+    for (const event of events) {
+      const recipients = event.visibility === 'TEAM'
+        ? await prisma.user.findMany({
+            where: { accountStatus: 'ACTIVE', eventInvitations: { some: { eventId: event.id } } },
+            select: { id: true, notificationPreferences: true, pushDevices: { where: { disabledAt: null }, select: { token: true } } },
+          })
+        : await activeUsersForAudience([]);
+      recipientCount += await notifyRecipients(recipients, 'reminders', {
+        type: 'REMINDER',
+        title: `Coming up: ${event.title}`,
+        body: reminder.body,
+        href: `/events/${event.id}`,
+        eventId: event.id,
+        dedupePrefix: `event-reminder:${reminder.key}:${event.id}:${event.startTime?.toISOString()}`,
+      });
+    }
   }
 
-  return { events: events.length, recipients: recipientCount };
+  return { events: eventCount, recipients: recipientCount };
 }

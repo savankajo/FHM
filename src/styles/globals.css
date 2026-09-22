@@ -5927,6 +5927,463 @@ textarea {
   }
 }
 
+/* ============================================================
+   MESSAGES — one responsive conversation viewport shared by
+   direct and assigned-team conversations.
+   ============================================================ */
+.messages-page {
+  width: 100%;
+  max-width: 1040px;
+  min-height: calc(100dvh - var(--nav-height));
+  margin-inline: auto;
+  padding-bottom: clamp(28px, 5vw, 52px);
+}
+
+.messages-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) clamp(18px, 4vw, 44px) 28px;
+  border-radius: 0 0 clamp(24px, 4vw, 36px) clamp(24px, 4vw, 36px);
+  background:
+    radial-gradient(circle at 88% 12%, rgba(232, 105, 46, .34), transparent 34%),
+    linear-gradient(135deg, #0d1b2e 0%, #173451 62%, #284f73 100%);
+  box-shadow: 0 18px 42px rgba(8, 25, 45, .18);
+}
+
+.messages-hero::after {
+  position: absolute;
+  right: -54px;
+  bottom: -76px;
+  z-index: -1;
+  width: 210px;
+  height: 210px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  content: '';
+}
+
+.messages-new-button,
+.messages-text-button {
+  min-height: 44px;
+}
+
+.messages-new-button {
+  padding-inline: 18px;
+  border: 1px solid rgba(255,255,255,.65);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(3, 17, 31, .22);
+}
+
+.messages-tabs {
+  width: min(100% - 32px, 680px);
+  margin: 18px auto 0;
+  padding: 5px;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+.messages-tabs button {
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.messages-tabs button.active {
+  background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+  box-shadow: 0 7px 18px var(--primary-glow);
+}
+
+.messages-section {
+  width: min(100% - 32px, 840px);
+  margin-inline: auto;
+  padding: 24px 0 0;
+}
+
+.messages-section-heading {
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+
+.messages-text-button {
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
+.messages-text-button:hover {
+  background: var(--primary-glow);
+}
+
+.messages-list {
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.message-list-row {
+  position: relative;
+  min-width: 0;
+  min-height: 82px;
+  padding: 14px 16px;
+  transition: background-color .18s ease, transform .18s ease;
+}
+
+.message-list-row::after {
+  flex: 0 0 auto;
+  margin-left: 2px;
+  color: var(--text-muted);
+  content: '›';
+  font-size: 25px;
+  line-height: 1;
+}
+
+.message-list-row:hover {
+  background: color-mix(in srgb, var(--primary) 7%, var(--bg-card));
+}
+
+.message-avatar {
+  width: 48px;
+  height: 48px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.2);
+}
+
+.messages-empty {
+  padding: clamp(30px, 6vw, 48px) 20px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bg-card) 64%, transparent);
+}
+
+.friend-manager {
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.conversation-shell {
+  width: 100%;
+  max-width: 980px;
+  height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text-primary);
+  background:
+    radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 31%),
+    var(--bg-muted);
+}
+
+.conversation-header {
+  position: relative;
+  z-index: 10;
+  flex: 0 0 auto;
+  min-height: calc(72px + env(safe-area-inset-top, 0px));
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) clamp(12px, 3vw, 24px) 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  box-shadow: 0 4px 20px rgba(8, 20, 35, .07);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+
+.conversation-back {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.conversation-back svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.conversation-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #315d88, #173451);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+}
+
+.conversation-title {
+  min-width: 0;
+}
+
+.conversation-title h1,
+.conversation-title p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-title h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: clamp(1.03rem, 3.8vw, 1.35rem);
+  line-height: 1.25;
+}
+
+.conversation-title p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: clamp(.68rem, 2.5vw, .78rem);
+}
+
+.conversation-shell > .chat-room {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: transparent;
+}
+
+.conversation-shell .chat-room .messages-area {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: clamp(16px, 3vw, 28px) clamp(12px, 4vw, 32px) 18px;
+  scroll-padding-bottom: 18px;
+}
+
+.conversation-shell .message-row {
+  width: fit-content;
+  max-width: min(76%, 560px);
+  display: flex;
+  flex-direction: column;
+}
+
+.conversation-shell .message-row.mine { align-self: flex-end; align-items: flex-end; }
+.conversation-shell .message-row.theirs { align-self: flex-start; align-items: flex-start; }
+
+.conversation-shell .sender-name {
+  display: inline-flex;
+  align-items: center;
+  margin: 6px 4px 4px;
+  color: var(--text-secondary);
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.conversation-shell .sender-avatar {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #315d88;
+  color: #fff;
+  font-size: .64rem;
+}
+
+.conversation-shell .bubble {
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: clamp(.92rem, 2.2vw, 1rem);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.conversation-shell .bubble-mine {
+  border-bottom-right-radius: 5px;
+  background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+  color: var(--text-on-primary);
+  box-shadow: 0 5px 16px var(--primary-glow);
+}
+
+.conversation-shell .bubble-theirs {
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 5px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.conversation-shell .timestamp {
+  margin: 3px 5px 2px;
+  color: var(--text-muted);
+  font-size: .67rem;
+  line-height: 1.25;
+}
+
+.conversation-shell .chat-welcome {
+  width: min(100%, 390px);
+  margin: auto;
+  padding: clamp(26px, 6vw, 40px) 22px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.conversation-shell .chat-welcome-icon {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: var(--primary-glow);
+  color: var(--primary);
+  font-size: 28px;
+}
+
+.conversation-shell .chat-welcome h2 { margin: 0 0 7px; font-size: 1.2rem; }
+.conversation-shell .chat-welcome p { margin: 0; color: var(--text-secondary); font-size: .84rem; line-height: 1.55; }
+
+.conversation-shell .composer-error,
+.conversation-shell .safety-notice {
+  flex: 0 0 auto;
+}
+
+.conversation-shell .input-area {
+  position: relative;
+  z-index: 8;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px clamp(10px, 3vw, 22px) calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  box-shadow: 0 -8px 24px rgba(8, 20, 35, .06);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.conversation-shell .chat-input {
+  min-width: 0;
+  height: 46px;
+  flex: 1;
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: 23px;
+  outline: 0;
+  background: var(--bg-muted);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 16px;
+  box-shadow: inset 0 1px 2px rgba(8, 20, 35, .04);
+}
+
+.conversation-shell .chat-input::placeholder { color: var(--text-muted); }
+.conversation-shell .chat-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+
+.conversation-shell .chat-tool,
+.conversation-shell .chat-send {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex: 0 0 44px;
+}
+
+.conversation-shell .chat-tool {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-muted);
+  color: var(--primary);
+}
+
+.conversation-shell .chat-send {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+  color: var(--text-on-primary);
+  box-shadow: 0 5px 16px var(--primary-glow);
+}
+
+.conversation-shell .chat-send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.conversation-shell .chat-send:disabled { opacity: .38; box-shadow: none; }
+
+@media (max-width: 440px) {
+  .messages-hero { align-items: stretch; gap: 16px; padding-inline: 18px; }
+  .messages-new-button { width: auto; align-self: flex-start; }
+  .messages-section-heading { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .messages-text-button { margin-left: -10px; }
+  .message-list-row { gap: 10px; padding-inline: 13px; }
+  .message-avatar { width: 44px; height: 44px; }
+  .message-row-meta { max-width: 62px; font-size: 10px; }
+  .conversation-header { gap: 9px; padding-inline: 10px; }
+  .conversation-avatar { width: 40px; height: 40px; flex-basis: 40px; }
+  .conversation-shell .message-row { max-width: 86%; }
+}
+
+@media (max-width: 340px) {
+  .messages-tabs { width: calc(100% - 20px); }
+  .messages-tabs button { padding-inline: 6px; font-size: .76rem; }
+  .messages-section { width: calc(100% - 20px); }
+  .conversation-avatar { display: none; }
+  .conversation-title p { font-size: .64rem; }
+  .conversation-shell .chat-tool { width: 40px; min-width: 40px; flex-basis: 40px; }
+}
+
+@media (min-width: 700px) {
+  .messages-page { padding-inline: var(--page-px); }
+  .messages-hero { margin-top: 20px; border-radius: 32px; }
+  .messages-section { width: min(100%, 840px); }
+  .conversation-shell { margin-top: 18px; height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom, 0px) - 36px); border: 1px solid var(--border); border-radius: 28px; box-shadow: var(--shadow-lg); }
+}
+
+@media (min-width: 960px) {
+  .messages-page { min-height: 100dvh; }
+  .conversation-shell { height: calc(100dvh - 36px); }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .conversation-header { min-height: calc(60px + env(safe-area-inset-top, 0px)); padding-top: calc(7px + env(safe-area-inset-top, 0px)); padding-bottom: 7px; }
+  .conversation-avatar { width: 40px; height: 40px; flex-basis: 40px; }
+  .conversation-shell .chat-room .messages-area { padding-top: 10px; padding-bottom: 10px; }
+  .conversation-shell .input-area { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-list-row { transition: none; }
+}
+
 @media (min-width: 960px) {
   .app-shell {
     padding-left: var(--nav-rail-width);

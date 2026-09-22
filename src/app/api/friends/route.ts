@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { usersHaveBlockedEachOther } from '@/lib/friendship';
+import { notifyFriendRequest } from '@/lib/notifications';
 
 const person = { select: { id: true, name: true } } as const;
 
@@ -61,10 +62,17 @@ export async function POST(request: Request) {
   if (existing?.status === 'ACCEPTED') return NextResponse.json({ error: 'You are already friends.' }, { status: 409 });
   if (existing?.status === 'PENDING') return NextResponse.json({ error: existing.requesterId === session.userId ? 'Friend request already sent.' : 'This user has already sent you a request. Accept it below.' }, { status: 409 });
 
+  let friendRequest: { id: string };
   if (existing?.requesterId === session.userId) {
-    await prisma.friendRequest.update({ where: { id: existing.id }, data: { status: 'PENDING', respondedAt: null } });
+    friendRequest = await prisma.friendRequest.update({ where: { id: existing.id }, data: { status: 'PENDING', respondedAt: null }, select: { id: true } });
   } else {
-    await prisma.friendRequest.create({ data: { requesterId: session.userId, recipientId } });
+    friendRequest = await prisma.friendRequest.create({ data: { requesterId: session.userId, recipientId }, select: { id: true } });
+  }
+  const requester = await prisma.user.findUnique({ where: { id: session.userId }, select: { name: true } });
+  try {
+    await notifyFriendRequest({ requestId: friendRequest.id, requesterId: session.userId, requesterName: requester?.name || 'Someone', recipientId });
+  } catch (notificationError) {
+    console.error('Friend request notification failed:', notificationError);
   }
   return NextResponse.json({ success: true }, { status: 201 });
 }

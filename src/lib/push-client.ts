@@ -1,8 +1,14 @@
 'use client';
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Browser } from '@capacitor/browser';
+
+type NotificationSettingsPlugin = { open(): Promise<void> };
+const NotificationSettings = registerPlugin<NotificationSettingsPlugin>('NotificationSettings');
+
+export type DeviceNotificationStatus = 'enabled' | 'notDetermined' | 'disabled' | 'unavailable';
 
 let listenersReady = false;
 let currentToken: string | null = null;
@@ -43,6 +49,21 @@ async function ensureListeners() {
   await PushNotifications.addListener('pushNotificationActionPerformed', action => {
     void openNotificationHref(action.notification.data?.href);
   });
+  await LocalNotifications.addListener('localNotificationActionPerformed', action => {
+    void openNotificationHref(action.notification.extra?.href);
+  });
+}
+
+export async function getDeviceNotificationStatus(): Promise<DeviceNotificationStatus> {
+  if (!isNativeIos()) return 'unavailable';
+  await ensureListeners();
+  const [push, local] = await Promise.all([
+    PushNotifications.checkPermissions(),
+    LocalNotifications.checkPermissions(),
+  ]);
+  if (push.receive === 'granted' && local.display === 'granted') return 'enabled';
+  if (push.receive === 'prompt' || local.display === 'prompt') return 'notDetermined';
+  return 'disabled';
 }
 
 export async function registerPushIfAlreadyAllowed() {
@@ -62,8 +83,38 @@ export async function requestPushPermission() {
   if (permission.receive !== 'granted') {
     return { status: 'denied' as const, message: 'Notifications are off. You can enable them later in iOS Settings.' };
   }
+  const localPermission = await LocalNotifications.checkPermissions();
+  const resolvedLocalPermission = localPermission.display === 'granted'
+    ? localPermission
+    : await LocalNotifications.requestPermissions();
+  if (resolvedLocalPermission.display !== 'granted') {
+    return { status: 'denied' as const, message: 'Notifications are off. You can enable them later in iOS Settings.' };
+  }
   await PushNotifications.register();
   return { status: 'granted' as const, message: 'Device notifications enabled.' };
+}
+
+export async function openDeviceNotificationSettings() {
+  if (!isNativeIos()) return;
+  await NotificationSettings.open();
+}
+
+export async function scheduleNotificationTest() {
+  if (await getDeviceNotificationStatus() !== 'enabled') {
+    throw new Error('Enable device notifications before running the test.');
+  }
+  const id = Math.floor(Date.now() % 2_000_000_000);
+  await LocalNotifications.schedule({
+    notifications: [{
+      id,
+      title: 'FHM Church',
+      body: 'Device notifications are working. Tap to return safely to FHM.',
+      schedule: { at: new Date(Date.now() + 5_000) },
+      sound: 'default',
+      extra: { href: '/notifications' },
+      threadIdentifier: 'fhm-device-test',
+    }],
+  });
 }
 
 export async function unregisterPushForCurrentDevice() {
