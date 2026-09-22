@@ -144,28 +144,24 @@ export default async function HomePage() {
           <div className="hero-card-content">
             <div className="hero-card-text">
               <div className="hero-live-badge">
-                {liveLink && <span className="hero-live-dot" />}
-                {liveLink ? 'Watch online' : 'Worship with us'}
+                <span className="hero-live-dot" />
+                Live Service
               </div>
-              <div className="hero-card-title">{liveLink ? 'Join the service' : 'A place to belong.'}</div>
+              <div className="hero-card-title">Join us online</div>
               <div className="hero-card-subtitle">Saturday 1:00 PM</div>
             </div>
 
-            {liveLink ? (
-              <a
-                href={liveLink.url}
-                target="_blank"
-                rel="noopener noreferrer"
+            <a
+                href={liveLink?.url || '/support'}
+                target={liveLink ? '_blank' : undefined}
+                rel={liveLink ? 'noopener noreferrer' : undefined}
                 className="hero-join-btn"
               >
                 Join Now
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M7 17L17 7M17 7H7M17 7v10" />
                 </svg>
-              </a>
-            ) : (
-              <Link href="/sermons-and-podcasts" className="hero-join-btn">Watch messages <span aria-hidden="true">↗</span></Link>
-            )}
+            </a>
           </div>
         </div>
       </div>
