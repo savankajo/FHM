@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import type { Role } from '@prisma/client';
 import type { UserPermissions, PermissionTopic, PermissionAction } from '@/lib/permissions';
 
@@ -38,6 +39,7 @@ function normalizePermissions(permissions: AdminUserRow['permissions']): UserPer
 export default function UsersManager({ users }: { users: AdminUserRow[] }) {
     const [rows, setRows] = useState(() => users.map(user => ({ ...user, permissions: normalizePermissions(user.permissions) })));
     const [savingId, setSavingId] = useState<string | null>(null);
+    const [status, setStatus] = useState('');
     const [query, setQuery] = useState('');
     const [selectedUserId, setSelectedUserId] = useState(users[0]?.id || '');
 
@@ -60,22 +62,29 @@ export default function UsersManager({ users }: { users: AdminUserRow[] }) {
         const user = rows.find(row => row.id === userId);
         if (!user) return;
         setSavingId(userId);
-        await fetch('/api/admin/users', {
+        setStatus('');
+        try {
+        await adminRequest('/api/admin/users', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ userId, role: user.role, permissions: normalizePermissions(user.permissions) }),
         });
-        setSavingId(null);
+        setStatus('User changes saved.');
+        } catch (err) {
+            setStatus(err instanceof Error ? err.message : 'Could not save user changes.');
+        } finally { setSavingId(null); }
     };
 
     const filteredRows = rows.filter(user => {
         const value = `${user.name} ${user.email}`.toLocaleLowerCase();
         return value.includes(query.trim().toLocaleLowerCase());
     });
-    const selectedUser = rows.find(user => user.id === selectedUserId) || filteredRows[0] || rows[0];
+    const selectedUser = filteredRows.find(user => user.id === selectedUserId) || filteredRows[0];
 
     return (
         <div className="admin-list-stack">
+            {status && <p className="admin-save-status" role="status">{status}</p>}
+            {!filteredRows.length && <p role="status">No users match your search.</p>}
             <div className="settings-card user-picker-card">
                 <label className="settings-description">
                     Search user

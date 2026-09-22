@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ interface SermonFormProps {
 export default function SermonForm({ initialData }: SermonFormProps) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const [type, setType] = useState<'VIDEO' | 'PDF'>(initialData?.type || 'VIDEO');
     const [thumbPreview, setThumbPreview] = useState<string>(initialData?.thumbnailUrl || '');
     const [collection, setCollection] = useState(getSermonCollection(initialData?.notes));
@@ -33,10 +35,11 @@ export default function SermonForm({ initialData }: SermonFormProps) {
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setLoading(true);
+        setError('');
         const formData = new FormData(e.currentTarget);
         const data = Object.fromEntries(formData);
         const audienceTeamIds = formData.getAll('audienceTeamIds').map(String);
-        if (data.audience === 'teams' && audienceTeamIds.length === 0) { alert('Select at least one team or choose Everyone.'); setLoading(false); return; }
+        if (data.audience === 'teams' && audienceTeamIds.length === 0) { setError('Select at least one team or choose Everyone.'); setLoading(false); return; }
 
         const payload = {
             ...data,
@@ -48,15 +51,20 @@ export default function SermonForm({ initialData }: SermonFormProps) {
 
         const method = initialData?.id ? 'PUT' : 'POST';
 
-        await fetch('/api/admin/sermons', {
-            method,
-            body: JSON.stringify(payload),
-            headers: { 'Content-Type': 'application/json' }
-        });
+        try {
+            await adminRequest('/api/admin/sermons', {
+                method,
+                body: JSON.stringify(payload),
+                headers: { 'Content-Type': 'application/json' }
+            });
 
-        setLoading(false);
-        router.push('/admin/sermons');
-        router.refresh();
+            router.push('/admin/sermons');
+            router.refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     const defaultDate = initialData?.date
@@ -65,6 +73,7 @@ export default function SermonForm({ initialData }: SermonFormProps) {
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {error && <div className="admin-form-error" role="alert">{error}</div>}
             <Input name="title" label="Title" required placeholder="Sunday Service" defaultValue={initialData?.title} />
             <Input name="speaker" label="Speaker" required placeholder="Pastor John" defaultValue={initialData?.speaker} />
             <Input name="date" label="Date" type="date" required defaultValue={defaultDate} />

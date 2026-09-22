@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,15 +12,17 @@ import EventLocationsEditor, { createBlankEventLocation } from '../event-locatio
 export default function NewEventPage() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const [locations, setLocations] = useState([createBlankEventLocation()]);
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setLoading(true);
+        setError('');
         const formData = new FormData(e.currentTarget);
         const data = Object.fromEntries(formData);
         const audienceTeamIds = formData.getAll('audienceTeamIds').map(String);
-        if (data.audience === 'teams' && audienceTeamIds.length === 0) { alert('Select at least one team or choose Everyone.'); setLoading(false); return; }
+        if (data.audience === 'teams' && audienceTeamIds.length === 0) { setError('Select at least one team or choose Everyone.'); setLoading(false); return; }
 
         const payload = {
             title: data.title,
@@ -32,15 +35,20 @@ export default function NewEventPage() {
             audienceTeamIds: data.audience === 'teams' ? audienceTeamIds : []
         };
 
-        await fetch('/api/admin/events', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-            headers: { 'Content-Type': 'application/json' }
-        });
+        try {
+            await adminRequest('/api/admin/events', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+                headers: { 'Content-Type': 'application/json' }
+            });
 
-        setLoading(false);
-        router.push('/admin/events');
-        router.refresh();
+            router.push('/admin/events');
+            router.refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -57,6 +65,7 @@ export default function NewEventPage() {
                 </div>
             </div>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {error && <div className="admin-form-error" role="alert">{error}</div>}
                 <Input name="title" label="Event Title" required placeholder="Summer Picnic" />
                 <Input name="description" label="Description" placeholder="Details..." />
                 <AudienceSelector />

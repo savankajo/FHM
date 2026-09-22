@@ -91,11 +91,13 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="bottom-nav">
+    <nav className="bottom-nav" aria-label="Main navigation">
+      <Link href="/" className="nav-brand" aria-label="Father's Heart Church home"><span>FH</span><span>Father’s Heart<small>CHURCH</small></span></Link>
       {NAV_ITEMS.map((item) => {
         const isActive =
           pathname === item.href ||
-          (item.href !== '/' && pathname.startsWith(item.href));
+          (item.href !== '/' && pathname.startsWith(item.href)) ||
+          (item.label === 'Media' && ['/sermons', '/podcasts', '/articles'].some(route => pathname === route || pathname.startsWith(`${route}/`)));
 
         return (
           <Link

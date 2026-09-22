@@ -144,10 +144,10 @@ export default async function HomePage() {
           <div className="hero-card-content">
             <div className="hero-card-text">
               <div className="hero-live-badge">
-                <span className="hero-live-dot" />
-                Live Service
+                {liveLink && <span className="hero-live-dot" />}
+                {liveLink ? 'Watch online' : 'Worship with us'}
               </div>
-              <div className="hero-card-title">Live Service</div>
+              <div className="hero-card-title">{liveLink ? 'Join the service' : 'A place to belong.'}</div>
               <div className="hero-card-subtitle">Saturday 1:00 PM</div>
             </div>
 
@@ -164,9 +164,7 @@ export default async function HomePage() {
                 </svg>
               </a>
             ) : (
-              <span className="hero-join-btn" style={{ opacity: 0.6, cursor: 'default' }}>
-                Join Now
-              </span>
+              <Link href="/sermons-and-podcasts" className="hero-join-btn">Watch messages <span aria-hidden="true">↗</span></Link>
             )}
           </div>
         </div>

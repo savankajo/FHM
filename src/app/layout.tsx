@@ -3,6 +3,7 @@ import { Outfit } from 'next/font/google'
 import { Providers } from '@/components/providers'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import '@/styles/globals.css'
+import '@/styles/refinements.css'
 
 const outfit = Outfit({ subsets: ['latin'] })
 
@@ -31,7 +32,8 @@ export default function RootLayout({
         <html lang="en" className="dark" style={{ colorScheme: 'dark' }}>
             <body className={outfit.className}>
                 <Providers>
-                    <main className="app-shell">
+                    <a className="skip-link" href="#main-content">Skip to content</a>
+                    <main id="main-content" className="app-shell">
                         {children}
                     </main>
                     <BottomNav />

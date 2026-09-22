@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -24,35 +25,42 @@ interface ArticleFormProps {
 export default function ArticleForm({ initialData }: ArticleFormProps) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const [imagePreview, setImagePreview] = useState(initialData?.imageUrl || '');
 
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         setLoading(true);
+        setError('');
 
         const formData = new FormData(event.currentTarget);
         const data = Object.fromEntries(formData);
         const audienceTeamIds = formData.getAll('audienceTeamIds').map(String);
 
         if (data.audience === 'teams' && audienceTeamIds.length === 0) {
-            alert('Select at least one team or choose Everyone.');
+            setError('Select at least one team or choose Everyone.');
             setLoading(false);
             return;
         }
 
-        await fetch('/api/admin/articles', {
-            method: initialData?.id ? 'PUT' : 'POST',
-            body: JSON.stringify({
-                ...data,
-                id: initialData?.id,
-                audienceTeamIds: data.audience === 'teams' ? audienceTeamIds : [],
-            }),
-            headers: { 'Content-Type': 'application/json' },
-        });
+        try {
+            await adminRequest('/api/admin/articles', {
+                method: initialData?.id ? 'PUT' : 'POST',
+                body: JSON.stringify({
+                    ...data,
+                    id: initialData?.id,
+                    audienceTeamIds: data.audience === 'teams' ? audienceTeamIds : [],
+                }),
+                headers: { 'Content-Type': 'application/json' },
+            });
 
-        setLoading(false);
-        router.push('/admin/articles');
-        router.refresh();
+            router.push('/admin/articles');
+            router.refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     const defaultDate = initialData?.publishedAt
@@ -61,6 +69,7 @@ export default function ArticleForm({ initialData }: ArticleFormProps) {
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {error && <div className="admin-form-error" role="alert">{error}</div>}
             <Input name="title" label="Title" required placeholder="Walking in Faith During Difficult Seasons" defaultValue={initialData?.title} />
             <Input name="author" label="Author" required placeholder="FHM Church" defaultValue={initialData?.author || 'FHM Church'} />
             <Input name="publishedAt" label="Date" type="date" required defaultValue={defaultDate} />

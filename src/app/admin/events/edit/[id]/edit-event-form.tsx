@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +16,7 @@ interface EditEventFormProps {
 export default function EditEventForm({ event }: EditEventFormProps) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
 
     const formatDateTimeLocal = (date: any) => {
         if (!date) return '';
@@ -43,10 +45,11 @@ export default function EditEventForm({ event }: EditEventFormProps) {
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setLoading(true);
+        setError('');
         const formData = new FormData(e.currentTarget);
         const data = Object.fromEntries(formData);
         const audienceTeamIds = formData.getAll('audienceTeamIds').map(String);
-        if (data.audience === 'teams' && audienceTeamIds.length === 0) { alert('Select at least one team or choose Everyone.'); setLoading(false); return; }
+        if (data.audience === 'teams' && audienceTeamIds.length === 0) { setError('Select at least one team or choose Everyone.'); setLoading(false); return; }
 
         const payload = {
             title: data.title,
@@ -59,20 +62,15 @@ export default function EditEventForm({ event }: EditEventFormProps) {
             audienceTeamIds: data.audience === 'teams' ? audienceTeamIds : []
         };
 
-        const res = await fetch(`/api/events/${event.id}`, {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-            headers: { 'Content-Type': 'application/json' }
-        });
-
-        setLoading(false);
-
-        if (res.ok) {
+        try {
+            await adminRequest(`/api/events/${event.id}`, {
+                method: 'PUT', body: JSON.stringify(payload), headers: { 'Content-Type': 'application/json' }
+            });
             router.push('/admin/events');
             router.refresh();
-        } else {
-            alert('Failed to update event');
-        }
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
+        } finally { setLoading(false); }
     };
 
     return (
@@ -90,6 +88,7 @@ export default function EditEventForm({ event }: EditEventFormProps) {
             </header>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                {error && <div className="admin-form-error" role="alert">{error}</div>}
                 <Input
                     name="title"
                     label="Event Title"

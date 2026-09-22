@@ -12,30 +12,36 @@ export default function AdminLiveLinkPage() {
     async function handleCreate(formData: FormData) {
         setLoading(true);
         setStatus(null);
+        try {
         const result = await createLiveLink(formData);
         if (result.error) {
             setStatus({ type: 'error', message: result.error });
         } else {
             setStatus({ type: 'success', message: 'Live link updated!' });
         }
-        setLoading(false);
+        } catch {
+            setStatus({ type: 'error', message: 'Could not connect. Your link is still here; please try again.' });
+        } finally { setLoading(false); }
     }
 
     async function handleClear() {
         if (!confirm('Are you sure you want to remove the current live link?')) return;
         setLoading(true);
         setStatus(null);
+        try {
         const result = await deleteLiveLink();
         if (result.error) {
             setStatus({ type: 'error', message: result.error });
         } else {
             setStatus({ type: 'success', message: 'Live link removed!' });
         }
-        setLoading(false);
+        } catch {
+            setStatus({ type: 'error', message: 'Could not remove the link. Please try again.' });
+        } finally { setLoading(false); }
     }
 
     return (
-        <div className="p-4 max-w-lg mx-auto">
+        <div className="admin-live-page">
             <header className="page-header" style={{ paddingLeft: 0, paddingRight: 0 }}>
                 <Link href="/admin" className="page-back-btn" aria-label="Back to Admin Dashboard">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
@@ -48,32 +54,32 @@ export default function AdminLiveLinkPage() {
                 </div>
             </header>
 
-            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-                <form action={handleCreate} className="space-y-4">
+            <div className="admin-form-card">
+                <form action={handleCreate} className="live-form-fields">
                     <div>
-                        <label className="block text-sm font-medium mb-1">Live Stream URL</label>
-                        <input name="url" type="url" placeholder="https://youtube.com/live/..." required className="w-full p-2 border rounded" />
+                        <label htmlFor="live-url">Live Stream URL</label>
+                        <input id="live-url" name="url" type="url" placeholder="https://youtube.com/live/..." required className="input" />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium mb-1">Expires In (Hours)</label>
-                        <input name="expiryHours" type="number" min="1" step="1" defaultValue="2" required className="w-full p-2 border rounded" />
-                        <p className="text-xs text-gray-500 mt-1">Link will automatically disappear after this time.</p>
+                        <label htmlFor="live-expiry">Expires In (Hours)</label>
+                        <input id="live-expiry" aria-describedby="live-expiry-help" name="expiryHours" type="number" min="1" step="1" defaultValue="2" required className="input" />
+                        <p id="live-expiry-help" className="live-help">Link will automatically disappear after this time.</p>
                     </div>
                     <Button type="submit" className="w-full" disabled={loading}>
                         {loading ? 'Updating...' : 'Set Live Link'}
                     </Button>
                 </form>
 
-                <div className="mt-8 border-t pt-6">
-                    <h3 className="font-semibold text-gray-800 mb-2">Remove Active Link</h3>
-                    <p className="text-sm text-gray-600 mb-4">Manually remove the link before it expires.</p>
+                <div className="live-remove-section">
+                    <h3>Remove Active Link</h3>
+                    <p>Manually remove the link before it expires.</p>
                     <Button variant="destructive" onClick={handleClear} disabled={loading} className="w-full">
                         Remove Live Link
                     </Button>
                 </div>
 
                 {status && (
-                    <div className={`mt-4 p-3 rounded text-sm ${status.type === 'error' ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-green-50 text-green-600 border border-green-100'}`}>
+                    <div role={status.type === 'error' ? 'alert' : 'status'} className={status.type === 'error' ? 'admin-form-error' : 'admin-save-status'}>
                         {status.message}
                     </div>
                 )}

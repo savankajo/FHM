@@ -1,37 +1,46 @@
 'use client';
 
 import { useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import { useRouter } from 'next/navigation';
 
 export default function AddServiceForm({ teamId }: { teamId: string }) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setLoading(true);
+        setError('');
         setSuccess(false);
         const formData = new FormData(e.currentTarget);
         const data = Object.fromEntries(formData);
 
-        await fetch('/api/admin/services', {
-            method: 'POST',
-            body: JSON.stringify({ ...data, teamId }),
-            headers: { 'Content-Type': 'application/json' }
-        });
+        try {
+            await adminRequest('/api/admin/services', {
+                method: 'POST',
+                body: JSON.stringify({ ...data, teamId }),
+                headers: { 'Content-Type': 'application/json' }
+            });
 
-        setLoading(false);
-        setSuccess(true);
-        (e.target as HTMLFormElement).reset();
-        router.refresh();
+            setSuccess(true);
+            (e.target as HTMLFormElement).reset();
+            router.refresh();
 
-        // Auto-dismiss success
-        setTimeout(() => setSuccess(false), 3000);
+            // Auto-dismiss success
+            setTimeout(() => setSuccess(false), 3000);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
         <form onSubmit={handleSubmit} className="atm-service-form">
+            {error && <div className="admin-form-error" role="alert">{error}</div>}
             <div className="atm-form-group">
                 <label className="atm-form-label" htmlFor="svc-title">Service Title</label>
                 <input

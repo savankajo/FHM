@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -23,35 +24,42 @@ interface PodcastFormProps {
 export default function PodcastForm({ initialData }: PodcastFormProps) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const [thumbPreview, setThumbPreview] = useState(initialData?.thumbnailUrl || '');
     const [season, setSeason] = useState(getPodcastSeason(initialData?.description));
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setLoading(true);
+        setError('');
         const formData = new FormData(e.currentTarget);
         const data = Object.fromEntries(formData);
         const audienceTeamIds = formData.getAll('audienceTeamIds').map(String);
         if (data.audience === 'teams' && audienceTeamIds.length === 0) {
-            alert('Select at least one team or choose Everyone.');
+            setError('Select at least one team or choose Everyone.');
             setLoading(false);
             return;
         }
 
-        await fetch('/api/admin/podcasts', {
-            method: initialData?.id ? 'PUT' : 'POST',
-            body: JSON.stringify({
-                ...data,
-                id: initialData?.id,
-                description: setPodcastSeason(String(data.description || ''), season),
-                audienceTeamIds: data.audience === 'teams' ? audienceTeamIds : [],
-            }),
-            headers: { 'Content-Type': 'application/json' },
-        });
+        try {
+            await adminRequest('/api/admin/podcasts', {
+                method: initialData?.id ? 'PUT' : 'POST',
+                body: JSON.stringify({
+                    ...data,
+                    id: initialData?.id,
+                    description: setPodcastSeason(String(data.description || ''), season),
+                    audienceTeamIds: data.audience === 'teams' ? audienceTeamIds : [],
+                }),
+                headers: { 'Content-Type': 'application/json' },
+            });
 
-        setLoading(false);
-        router.push('/admin/podcasts');
-        router.refresh();
+            router.push('/admin/podcasts');
+            router.refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     const defaultDate = initialData?.publishedAt
@@ -60,6 +68,7 @@ export default function PodcastForm({ initialData }: PodcastFormProps) {
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {error && <div className="admin-form-error" role="alert">{error}</div>}
             <Input name="title" label="Title" required placeholder="Episode 1: Faith" defaultValue={initialData?.title} />
             <Input name="publishedAt" label="Date" type="date" required defaultValue={defaultDate} />
             <Input name="audioUrl" label="Audio URL" required placeholder="https://..." defaultValue={initialData?.audioUrl} />

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { adminRequest } from '@/lib/admin-request';
 import type { SermonCollection } from '@/lib/media-metadata';
 
 export type MediaAccessItem = {
@@ -55,25 +56,29 @@ export default function MediaAccessClient({ items, teams, initialAccess }: { ite
     const saveCollectionAccess = async () => {
         setSaving(true);
         setMessage('');
-        const response = await fetch('/api/admin/media-access', {
+        try {
+        const data = await adminRequest('/api/admin/media-access', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ collection, audienceTeamIds: selectedTeamIds }),
         });
-        const data = await response.json().catch(() => ({}));
-        setSaving(false);
-        setMessage(response.ok ? `Saved access for ${data.updated || 0} items.` : 'Could not save access.');
+        setMessage(`Saved access for ${data.updated || 0} items.`);
+        } catch (err) {
+            setMessage(err instanceof Error ? err.message : 'Could not save access.');
+        } finally { setSaving(false); }
     };
 
     return (
         <div className="admin-media-access">
-            <div className="admin-access-tabs" role="tablist" aria-label="Sermon collections">
+            <div className="admin-access-tabs" role="group" aria-label="Sermon collections">
                 {COLLECTIONS.map(option => {
                     const count = items.filter(item => item.collection === option.id).length;
                     return (
                         <button
                             key={option.id}
                             type="button"
+                            aria-pressed={collection === option.id}
+                            disabled={saving}
                             className={`admin-access-tab${collection === option.id ? ' active' : ''}`}
                             onClick={() => {
                                 setCollection(option.id);
@@ -110,7 +115,7 @@ export default function MediaAccessClient({ items, teams, initialAccess }: { ite
                 <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: 14 }} onClick={saveCollectionAccess} disabled={saving}>
                     {saving ? 'Saving...' : 'Save Collection Access'}
                 </button>
-                {message && <p className="settings-description" style={{ marginTop: 10 }}>{message}</p>}
+                {message && <p role="status" className="settings-description" style={{ marginTop: 10 }}>{message}</p>}
             </div>
 
             <div className="media-search-wrap">
