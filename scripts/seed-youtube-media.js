@@ -132,7 +132,6 @@ async function upsertSermon(video, channel) {
     videoUrl: video.url,
     thumbnailUrl: video.thumbnailUrl,
     notes: [...playlistLines, channel.notesPrefix, video.length ? `Duration: ${video.length}` : ''].filter(Boolean).join('\n'),
-    audienceTeamIds: [],
   };
 
   if (existing) {
@@ -140,7 +139,7 @@ async function upsertSermon(video, channel) {
     return 'updated';
   }
 
-  await prisma.sermon.create({ data });
+  await prisma.sermon.create({ data: { ...data, audienceTeamIds: [] } });
   return 'created';
 }
 
@@ -153,7 +152,6 @@ async function upsertPodcast(video, channel) {
     publishedAt,
     audioUrl: video.url,
     thumbnailUrl: video.thumbnailUrl,
-    audienceTeamIds: [],
   };
 
   if (existing) {
@@ -161,7 +159,7 @@ async function upsertPodcast(video, channel) {
     return 'updated';
   }
 
-  await prisma.podcastEpisode.create({ data });
+  await prisma.podcastEpisode.create({ data: { ...data, audienceTeamIds: [] } });
   return 'created';
 }
 

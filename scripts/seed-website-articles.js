@@ -102,7 +102,6 @@ async function upsertArticle(article) {
     publishedAt: new Date(`${article.publishedAt}T00:00:00.000Z`),
     imageUrl: null,
     linkUrl: article.linkUrl,
-    audienceTeamIds: [],
   };
 
   if (existing) {
@@ -110,7 +109,7 @@ async function upsertArticle(article) {
     return 'updated';
   }
 
-  await prisma.article.create({ data });
+  await prisma.article.create({ data: { ...data, audienceTeamIds: [] } });
   return 'created';
 }
 
