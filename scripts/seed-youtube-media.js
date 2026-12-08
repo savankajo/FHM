@@ -1,6 +1,7 @@
 const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
+const newOnly = process.argv.includes('--new-only');
 
 const CHANNELS = [
   {
@@ -188,7 +189,14 @@ async function main() {
 
     console.log(`${channel.kind}: found ${videos.length} videos`);
 
+    const knownUrls = newOnly
+      ? new Set(channel.kind === 'sermon'
+        ? (await prisma.sermon.findMany({ select: { videoUrl: true } })).map(row => row.videoUrl)
+        : (await prisma.podcastEpisode.findMany({ select: { audioUrl: true } })).map(row => row.audioUrl))
+      : new Set();
+
     for (const video of videos) {
+      if (knownUrls.has(video.url)) continue;
       const result = channel.kind === 'sermon'
         ? await upsertSermon(video, channel)
         : await upsertPodcast(video, channel);
