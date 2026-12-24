@@ -15,10 +15,6 @@ export async function POST(request: Request) {
                 { status: 400 }
             );
         }
-        if (termsAccepted !== true || termsVersion !== CURRENT_TERMS_VERSION) {
-            return NextResponse.json({ error: 'You must explicitly accept the current Terms of Use before signing in.' }, { status: 428 });
-        }
-
         const user = await prisma.user.findUnique({
             where: { email },
         });
@@ -46,15 +42,23 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'This account is temporarily suspended. Contact support if you need help.' }, { status: 403 });
         }
 
-        const acceptedAt = new Date();
-        await prisma.$transaction([
-            prisma.user.update({ where: { id: user.id }, data: { termsAcceptedVersion: CURRENT_TERMS_VERSION, termsAcceptedAt: acceptedAt, ...(user.accountStatus === 'SUSPENDED' ? { accountStatus: 'ACTIVE', suspendedUntil: null } : {}) } }),
-            prisma.termsAcceptance.upsert({
-                where: { userId_version: { userId: user.id, version: CURRENT_TERMS_VERSION } },
-                update: { acceptedAt, method: 'pre_auth_login' },
-                create: { userId: user.id, version: CURRENT_TERMS_VERSION, acceptedAt, method: 'pre_auth_login' },
-            }),
-        ]);
+        if (user.termsAcceptedVersion !== CURRENT_TERMS_VERSION) {
+            if (termsAccepted !== true || termsVersion !== CURRENT_TERMS_VERSION) {
+                return NextResponse.json({ error: 'Please accept the current Terms of Use to sign in.', requiresTerms: true }, { status: 428 });
+            }
+            const acceptedAt = new Date();
+            await prisma.$transaction([
+                prisma.user.update({ where: { id: user.id }, data: { termsAcceptedVersion: CURRENT_TERMS_VERSION, termsAcceptedAt: acceptedAt } }),
+                prisma.termsAcceptance.upsert({
+                    where: { userId_version: { userId: user.id, version: CURRENT_TERMS_VERSION } },
+                    update: { acceptedAt, method: 'pre_auth_login' },
+                    create: { userId: user.id, version: CURRENT_TERMS_VERSION, acceptedAt, method: 'pre_auth_login' },
+                }),
+            ]);
+        }
+        if (user.accountStatus === 'SUSPENDED') {
+            await prisma.user.update({ where: { id: user.id }, data: { accountStatus: 'ACTIVE', suspendedUntil: null } });
+        }
 
         const response = NextResponse.json({
             user: {

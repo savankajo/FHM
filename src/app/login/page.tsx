@@ -15,9 +15,9 @@ export default function LoginPage() {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
+    const [showTerms, setShowTerms] = useState(false);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const signIn = async (accepted = termsAccepted) => {
         setError('');
         setLoading(true);
 
@@ -26,12 +26,16 @@ export default function LoginPage() {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password, termsAccepted, termsVersion: CURRENT_TERMS_VERSION }),
+                body: JSON.stringify({ email, password, termsAccepted: accepted, termsVersion: CURRENT_TERMS_VERSION }),
             });
 
             const data = await res.json();
 
             if (!res.ok) {
+                if (res.status === 428 && data.requiresTerms) {
+                    setShowTerms(true);
+                    return;
+                }
                 throw new Error(data.error || 'Login failed');
             }
 
@@ -43,7 +47,7 @@ export default function LoginPage() {
         }
     };
 
-    if (!termsAccepted) return <PreAuthTermsGate actionLabel="Sign In" onAccepted={() => setTermsAccepted(true)} />;
+    if (showTerms) return <PreAuthTermsGate actionLabel="Sign In" onAccepted={() => { setTermsAccepted(true); setShowTerms(false); void signIn(true); }} />;
 
     return (
         <div className="auth-container">
@@ -51,7 +55,7 @@ export default function LoginPage() {
                 <h1 className="auth-title">Welcome Back</h1>
                 <p className="auth-subtitle">Sign in to FHM Church</p>
 
-                <form onSubmit={handleSubmit} className="auth-form">
+                <form onSubmit={(event) => { event.preventDefault(); void signIn(); }} className="auth-form">
                     {error && <div className="error-alert">{error}</div>}
 
                     <Input

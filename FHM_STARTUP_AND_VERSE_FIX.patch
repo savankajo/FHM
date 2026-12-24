@@ -1,0 +1,26 @@
+diff --git a/capacitor.config.ts b/capacitor.config.ts
+--- a/capacitor.config.ts
++++ b/capacitor.config.ts
+@@ -5,9 +5,11 @@ const config: CapacitorConfig = {
+   appId: 'com.savankajo.fhm',
+   appName: 'FHM',
+   webDir: 'capacitor-web',
++  backgroundColor: '#0A0A0AFF',
+   server: {
+     url: 'https://fhmapp.netlify.app',
+-    cleartext: false
++    cleartext: false,
++    errorPath: 'index.html',
+   },
+   plugins: {
+     PushNotifications: {
+diff --git a/src/components/home/verse-of-day.tsx b/src/components/home/verse-of-day.tsx
+--- a/src/components/home/verse-of-day.tsx
++++ b/src/components/home/verse-of-day.tsx
+@@ -296,5 +296,5 @@ export default function VerseOfTheDayCard() {
+             <div
+                 className={`votd-card ${mounted ? 'votd-visible' : 'votd-hidden'}`}
+-                style={{ backgroundImage: `url(${verse.bg})` }}
++                style={{ backgroundImage: verse.bg }}
+             >
+                 <div className="votd-overlay" />

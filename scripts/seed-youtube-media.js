@@ -1,6 +1,7 @@
 const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
+const newOnly = process.argv.includes('--new-only');
 
 const CHANNELS = [
   {
@@ -132,7 +133,6 @@ async function upsertSermon(video, channel) {
     videoUrl: video.url,
     thumbnailUrl: video.thumbnailUrl,
     notes: [...playlistLines, channel.notesPrefix, video.length ? `Duration: ${video.length}` : ''].filter(Boolean).join('\n'),
-    audienceTeamIds: [],
   };
 
   if (existing) {
@@ -140,7 +140,7 @@ async function upsertSermon(video, channel) {
     return 'updated';
   }
 
-  await prisma.sermon.create({ data });
+  await prisma.sermon.create({ data: { ...data, audienceTeamIds: [] } });
   return 'created';
 }
 
@@ -153,7 +153,6 @@ async function upsertPodcast(video, channel) {
     publishedAt,
     audioUrl: video.url,
     thumbnailUrl: video.thumbnailUrl,
-    audienceTeamIds: [],
   };
 
   if (existing) {
@@ -161,7 +160,7 @@ async function upsertPodcast(video, channel) {
     return 'updated';
   }
 
-  await prisma.podcastEpisode.create({ data });
+  await prisma.podcastEpisode.create({ data: { ...data, audienceTeamIds: [] } });
   return 'created';
 }
 
@@ -190,7 +189,14 @@ async function main() {
 
     console.log(`${channel.kind}: found ${videos.length} videos`);
 
+    const knownUrls = newOnly
+      ? new Set(channel.kind === 'sermon'
+        ? (await prisma.sermon.findMany({ select: { videoUrl: true } })).map(row => row.videoUrl)
+        : (await prisma.podcastEpisode.findMany({ select: { audioUrl: true } })).map(row => row.audioUrl))
+      : new Set();
+
     for (const video of videos) {
+      if (knownUrls.has(video.url)) continue;
       const result = channel.kind === 'sermon'
         ? await upsertSermon(video, channel)
         : await upsertPodcast(video, channel);

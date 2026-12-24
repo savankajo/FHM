@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
 const COOKIE_NAME = 'fhm_token';
-const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // Renewed when the app opens.
 
 function jwtSecret() {
     if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
@@ -42,7 +42,7 @@ function sessionCookieOptions(request?: Request) {
 }
 
 export function createSessionToken(userId: string, role: string) {
-    return sign({ userId, role }, jwtSecret(), { expiresIn: '7d' });
+    return sign({ userId, role }, jwtSecret(), { expiresIn: SESSION_MAX_AGE });
 }
 
 export function setSessionCookie(response: NextResponse, token: string, request?: Request) {
