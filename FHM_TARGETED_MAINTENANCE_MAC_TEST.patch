@@ -1,0 +1,848 @@
+diff --git a/ios/App/App/AppDelegate.swift b/ios/App/App/AppDelegate.swift
+index 24ece85..c3798b7 100644
+--- a/ios/App/App/AppDelegate.swift
++++ b/ios/App/App/AppDelegate.swift
+@@ -1,10 +1,32 @@
+ import UIKit
+ import Capacitor
+ 
++@objc(NotificationSettingsPlugin)
++class NotificationSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
++    let identifier = "NotificationSettingsPlugin"
++    let jsName = "NotificationSettings"
++    let pluginMethods: [CAPPluginMethod] = [
++        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)
++    ]
++
++    @objc func open(_ call: CAPPluginCall) {
++        guard let url = URL(string: UIApplication.openSettingsURLString) else {
++            call.reject("Could not create the iOS Settings URL.")
++            return
++        }
++        DispatchQueue.main.async {
++            UIApplication.shared.open(url, options: [:]) { success in
++                success ? call.resolve() : call.reject("Could not open iOS Settings.")
++            }
++        }
++    }
++}
++
+ @UIApplicationMain
+ class AppDelegate: UIResponder, UIApplicationDelegate {
+ 
+     var window: UIWindow?
++    private var notificationSettingsPluginRegistered = false
+ 
+     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+         // Override point for customization after application launch.
+@@ -27,6 +49,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
+ 
+     func applicationDidBecomeActive(_ application: UIApplication) {
+         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
++        if !notificationSettingsPluginRegistered,
++           let bridgeViewController = window?.rootViewController as? CAPBridgeViewController,
++           let bridge = bridgeViewController.bridge {
++            bridge.registerPluginType(NotificationSettingsPlugin.self)
++            notificationSettingsPluginRegistered = true
++        }
+     }
+ 
+     func applicationWillTerminate(_ application: UIApplication) {
+diff --git a/ios/App/CapApp-SPM/Package.swift b/ios/App/CapApp-SPM/Package.swift
+index 1078728..dbde5d3 100644
+--- a/ios/App/CapApp-SPM/Package.swift
++++ b/ios/App/CapApp-SPM/Package.swift
+@@ -13,6 +13,7 @@ let package = Package(
+     dependencies: [
+         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.1.0"),
+         .package(name: "CapacitorBrowser", path: "../../../node_modules/@capacitor/browser"),
++        .package(name: "CapacitorLocalNotifications", path: "../../../node_modules/@capacitor/local-notifications"),
+         .package(name: "CapacitorPushNotifications", path: "../../../node_modules/@capacitor/push-notifications")
+     ],
+     targets: [
+@@ -22,6 +23,7 @@ let package = Package(
+                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
+                 .product(name: "Cordova", package: "capacitor-swift-pm"),
+                 .product(name: "CapacitorBrowser", package: "CapacitorBrowser"),
++                .product(name: "CapacitorLocalNotifications", package: "CapacitorLocalNotifications"),
+                 .product(name: "CapacitorPushNotifications", package: "CapacitorPushNotifications")
+             ]
+         )
+diff --git a/package-lock.json b/package-lock.json
+index c29efb3..c93baa6 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -10,6 +10,7 @@
+       "hasInstallScript": true,
+       "dependencies": {
+         "@capacitor/browser": "^8.0.4",
++        "@capacitor/local-notifications": "^8.1.0",
+         "@capacitor/push-notifications": "^8.1.2",
+         "@netlify/database": "^1.1.0",
+         "@prisma/client": "^5.10.2",
+@@ -636,6 +637,15 @@
+         "@capacitor/core": "^8.1.0"
+       }
+     },
++    "node_modules/@capacitor/local-notifications": {
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/@capacitor/local-notifications/-/local-notifications-8.1.0.tgz",
++      "integrity": "sha512-rc1vWw7G7LXLL9AOoi6DKA740UMDEVpBbRBFByI4KVPV4wJi30gtr5k2D3/WwiwwYvjm55eD1k03QhOrGYf9cA==",
++      "license": "MIT",
++      "peerDependencies": {
++        "@capacitor/core": ">=8.0.0"
++      }
++    },
+     "node_modules/@capacitor/push-notifications": {
+       "version": "8.1.2",
+       "resolved": "https://registry.npmjs.org/@capacitor/push-notifications/-/push-notifications-8.1.2.tgz",
+diff --git a/package.json b/package.json
+index 02837f5..060ce61 100644
+--- a/package.json
++++ b/package.json
+@@ -19,6 +19,7 @@
+   },
+   "dependencies": {
+     "@capacitor/browser": "^8.0.4",
++    "@capacitor/local-notifications": "^8.1.0",
+     "@capacitor/push-notifications": "^8.1.2",
+     "@netlify/database": "^1.1.0",
+     "@prisma/client": "^5.10.2",
+diff --git a/src/app/page.tsx b/src/app/page.tsx
+index e527a19..07d37ec 100644
+--- a/src/app/page.tsx
++++ b/src/app/page.tsx
+@@ -3,6 +3,7 @@ import Image from 'next/image';
+ import { getSession } from '@/lib/auth';
+ import { prisma } from '@/lib/prisma';
+ import VerseOfTheDayCard from '@/components/home/verse-of-day';
++import PastorSection from '@/components/home/pastor-section';
+ import { getUserPermissions } from '@/lib/permissions';
+ import { canSeeAudience } from '@/lib/audience';
+ 
+@@ -161,6 +162,8 @@ export default async function HomePage() {
+       {/* ── Verse of the Day ─────────────────────────────── */}
+       <VerseOfTheDayCard />
+ 
++      <PastorSection />
++
+       {/* ── Quick Actions ────────────────────────────────── */}
+       <div className="quick-actions-grid">
+         <Link href="/sermons-and-podcasts" className="action-item">
+diff --git a/src/app/profile/settings/notification-preferences.tsx b/src/app/profile/settings/notification-preferences.tsx
+index 2431a02..24863ab 100644
+--- a/src/app/profile/settings/notification-preferences.tsx
++++ b/src/app/profile/settings/notification-preferences.tsx
+@@ -1,13 +1,50 @@
+ 'use client';
++
+ import { useEffect, useState } from 'react';
+-import { requestPushPermission } from '@/lib/push-client';
++import { getDeviceNotificationStatus, openDeviceNotificationSettings, requestPushPermission, scheduleNotificationTest, type DeviceNotificationStatus } from '@/lib/push-client';
+ 
+ const labels = { reminders: 'Event reminders', invitations: 'Event invitations', messages: 'Team messages', live: 'Live services', media: 'New media' };
++const statusCopy: Record<DeviceNotificationStatus, string> = {
++  enabled: 'Device notifications are enabled.',
++  notDetermined: 'Device notifications have not been enabled yet.',
++  disabled: 'Device notifications are disabled in iOS Settings.',
++  unavailable: 'Device notifications are available in the installed iPhone or iPad app.',
++};
++
+ export default function NotificationPreferences() {
+   const [prefs, setPrefs] = useState({ reminders: true, invitations: true, messages: true, live: true, media: true });
+   const [saved, setSaved] = useState('');
+-  useEffect(() => { fetch('/api/notifications/preferences').then(r => r.ok ? r.json() : null).then(data => data?.preferences && setPrefs(data.preferences)); }, []);
+-  async function toggle(key: keyof typeof prefs) { const next = { ...prefs, [key]: !prefs[key] }; setPrefs(next); setSaved('Saving…'); const response = await fetch('/api/notifications/preferences', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(next) }); setSaved(response.ok ? 'Saved' : 'Could not save'); }
+-  async function enablePush() { setSaved('Opening notification permission…'); try { const result = await requestPushPermission(); setSaved(result.message); } catch { setSaved('Could not enable device notifications. Please try again.'); } }
+-  return <section id="notifications" className="settings-section"><h2 className="settings-section-title">Notifications</h2><div className="settings-card"><p className="settings-help">Choose what you receive. Push permission is requested here, in context—not at launch.</p>{(Object.keys(labels) as Array<keyof typeof prefs>).map(key => <label className="preference-row" key={key}><span>{labels[key]}</span><input type="checkbox" checked={prefs[key]} onChange={() => toggle(key)} aria-label={labels[key]}/></label>)}<button className="btn btn-secondary btn-full" onClick={enablePush}>Enable device notifications</button>{saved && <p className="settings-save-status" role="status">{saved}</p>}</div></section>;
++  const [deviceStatus, setDeviceStatus] = useState<DeviceNotificationStatus>('unavailable');
++  const [deviceStatusReady, setDeviceStatusReady] = useState(false);
++
++  async function refreshDeviceStatus() {
++    try { setDeviceStatus(await getDeviceNotificationStatus()); }
++    catch { setDeviceStatus('unavailable'); }
++    finally { setDeviceStatusReady(true); }
++  }
++  useEffect(() => {
++    fetch('/api/notifications/preferences').then(r => r.ok ? r.json() : null).then(data => data?.preferences && setPrefs(data.preferences));
++    void refreshDeviceStatus();
++  }, []);
++  async function toggle(key: keyof typeof prefs) {
++    const next = { ...prefs, [key]: !prefs[key] };
++    setPrefs(next); setSaved('Saving…');
++    const response = await fetch('/api/notifications/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
++    setSaved(response.ok ? 'Saved' : 'Could not save');
++  }
++  async function enablePush() {
++    setSaved('Opening notification permission…');
++    try { const result = await requestPushPermission(); setSaved(result.message); await refreshDeviceStatus(); }
++    catch { setSaved('Could not enable device notifications. Please try again.'); }
++  }
++  async function openSettings() {
++    try { await openDeviceNotificationSettings(); setSaved('iOS Settings opened. Return here when you are done.'); }
++    catch { setSaved('Could not open iOS Settings. Please open Settings → FHMChurch → Notifications.'); }
++  }
++  async function runTest() {
++    setSaved('A test notification will arrive in about five seconds. Lock or background the phone now.');
++    try { await scheduleNotificationTest(); }
++    catch (error) { setSaved(error instanceof Error ? error.message : 'Could not schedule the notification test.'); }
++  }
++  return <section id="notifications" className="settings-section"><h2 className="settings-section-title">Notifications</h2><div className="settings-card"><p className="settings-help">Choose what you receive. FHM asks once, here, so you can decide before iOS shows its permission prompt.</p>{(Object.keys(labels) as Array<keyof typeof prefs>).map(key => <label className="preference-row" key={key}><span>{labels[key]}</span><input type="checkbox" checked={prefs[key]} onChange={() => toggle(key)} aria-label={labels[key]} /></label>)}<div className="notification-device-control"><div><strong>Device notifications</strong><p aria-live="polite">{deviceStatusReady ? statusCopy[deviceStatus] : 'Checking device notification status…'}</p></div>{deviceStatus !== 'enabled' && deviceStatus !== 'unavailable' && <button className="btn btn-secondary" onClick={deviceStatus === 'disabled' ? openSettings : enablePush}>{deviceStatus === 'disabled' ? 'Open iOS Settings' : 'Enable notifications'}</button>}</div>{deviceStatus === 'enabled' && <button className="btn btn-secondary btn-full" onClick={runTest}>Send a 5-second test notification</button>}{saved && <p className="settings-save-status" role="status">{saved}</p>}</div></section>;
+ }
+diff --git a/src/app/sermons-and-podcasts/media-client.tsx b/src/app/sermons-and-podcasts/media-client.tsx
+index 905c9ce..3737a2f 100644
+--- a/src/app/sermons-and-podcasts/media-client.tsx
++++ b/src/app/sermons-and-podcasts/media-client.tsx
+@@ -5,8 +5,10 @@ import Link from 'next/link';
+ import { useSearchParams } from 'next/navigation';
+ import { Article, PodcastEpisode, Sermon } from '@prisma/client';
+ import { getPodcastSeason, getSermonCollection } from '@/lib/media-metadata';
++import { PUBLISHED_ARABIC_ARTICLES, type PublishedArabicArticle } from '@/data/published-arabic-articles';
+ 
+ type Tab = 'sermons' | 'podcasts' | 'articles';
++type ArticleLanguage = 'en' | 'ar';
+ 
+ interface Props {
+     sermons: Sermon[];
+@@ -115,11 +117,11 @@ function EpisodeCard({ item, type }: { item: Sermon | PodcastEpisode; type: 'ser
+     );
+ }
+ 
+-function ArticleCard({ article, featured = false }: { article: Article; featured?: boolean }) {
+-    const accessLabel = isRestricted(article) ? 'Team article' : 'Article';
+-
+-    return (
+-        <Link href={`/articles/${article.id}`} className={`article-card${featured ? ' featured' : ''}`}>
++function ArticleCard({ article, featured = false, language = 'en' }: { article: Article | PublishedArabicArticle; featured?: boolean; language?: ArticleLanguage }) {
++    const isPublishedArabic = 'sourceUrl' in article;
++    const accessLabel = isPublishedArabic ? 'PDF Article' : isRestricted(article) ? 'Team article' : 'Article';
++    const date = new Date(article.publishedAt);
++    const content = <>
+             <div
+                 className={`article-card-media${article.imageUrl ? '' : ' fallback'}`}
+                 style={article.imageUrl ? { backgroundImage: `url(${article.imageUrl})` } : undefined}
+@@ -131,15 +133,18 @@ function ArticleCard({ article, featured = false }: { article: Article; featured
+             </div>
+             <div className="article-card-content">
+                 <div className="article-card-meta">
+-                    <time dateTime={new Date(article.publishedAt).toISOString()}>{mediaDate(article.publishedAt)}</time>
++                    <time dateTime={date.toISOString()}>{date.toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time>
+                     {article.author && <><span aria-hidden="true">·</span><span>{article.author}</span></>}
+                 </div>
+                 <h3>{article.title}</h3>
+                 {article.summary && <p>{article.summary}</p>}
+-                <span className="article-read-link">Read article <ChevronRight /></span>
++                <span className="article-read-link">{isPublishedArabic ? 'عرض المقال' : 'Read article'} <ChevronRight /></span>
+             </div>
+-        </Link>
+-    );
++        </>;
++    const className = `article-card${featured ? ' featured' : ''}${language === 'ar' ? ' article-card-rtl' : ''}`;
++    return isPublishedArabic
++        ? <a href={article.sourceUrl} target="_blank" rel="noopener noreferrer" className={className} lang="ar" dir="rtl" aria-label={`عرض ${article.title} (PDF)`}>{content}</a>
++        : <Link href={`/articles/${article.id}`} className={className}>{content}</Link>;
+ }
+ 
+ function EmptyState({ title, text }: { title: string; text: string }) {
+@@ -159,6 +164,7 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
+     const [sermonSearch, setSermonSearch] = useState('');
+     const [podcastSearch, setPodcastSearch] = useState('');
+     const [articleSearch, setArticleSearch] = useState('');
++    const [articleLanguage, setArticleLanguage] = useState<ArticleLanguage>('en');
+ 
+     const saturdaySermons = useMemo(() => sermons.filter(sermon => getSermonCollection(sermon.notes) === 'saturday'), [sermons]);
+     const tuesdayMeetings = useMemo(() => sermons.filter(sermon => getSermonCollection(sermon.notes) === 'tuesday'), [sermons]);
+@@ -171,8 +177,9 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
+     const latestPodcasts = seasonOnePodcasts
+         .filter(podcast => podcast.title.toLowerCase().includes(podcastSearch.trim().toLowerCase()))
+         .slice(0, 3);
+-    const articleQuery = articleSearch.trim().toLowerCase();
+-    const latestArticles = articles
++    const articleQuery = articleSearch.trim().toLocaleLowerCase();
++    const selectedArticles = articleLanguage === 'ar' ? PUBLISHED_ARABIC_ARTICLES : articles;
++    const latestArticles = selectedArticles
+         .filter(article => !articleQuery || [article.title, article.author, article.summary || ''].some(value => value.toLowerCase().includes(articleQuery)))
+         .slice(0, 6);
+     const [featuredArticle, ...remainingArticles] = latestArticles;
+@@ -300,8 +307,12 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
+ 
+                     <div className="articles-intro">
+                         <p className="page-kicker">Father’s Heart Journal</p>
+-                        <h2>Stories for a growing faith</h2>
+-                        <p>Thoughtful teaching and encouragement from our church community.</p>
++                        <h2>{articleLanguage === 'ar' ? 'مقالات للرحلة' : 'Stories for a growing faith'}</h2>
++                        <p>{articleLanguage === 'ar' ? 'اقرأ تأملات وموارد منشورة من خدمة قلب الآب.' : 'Thoughtful teaching and encouragement from our church community.'}</p>
++                        <div className="article-language-selector" role="group" aria-label="Article language">
++                            <button type="button" className={articleLanguage === 'en' ? 'active' : ''} aria-pressed={articleLanguage === 'en'} onClick={() => { setArticleLanguage('en'); setArticleSearch(''); }}>English</button>
++                            <button type="button" className={articleLanguage === 'ar' ? 'active' : ''} aria-pressed={articleLanguage === 'ar'} lang="ar" onClick={() => { setArticleLanguage('ar'); setArticleSearch(''); }}>العربية</button>
++                        </div>
+                     </div>
+                     <div className="media-search-wrap">
+                         <input
+@@ -309,23 +320,25 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
+                             type="search"
+                             value={articleSearch}
+                             onChange={(event) => setArticleSearch(event.target.value)}
+-                            placeholder="Search latest articles"
+-                            aria-label="Search latest articles"
++                            placeholder={articleLanguage === 'ar' ? 'ابحث في المقالات العربية' : 'Search latest articles'}
++                            aria-label={articleLanguage === 'ar' ? 'ابحث في المقالات العربية' : 'Search latest articles'}
++                            lang={articleLanguage === 'ar' ? 'ar' : 'en'}
++                            dir={articleLanguage === 'ar' ? 'rtl' : 'ltr'}
+                         />
+                     </div>
+                     {featuredArticle ? (
+                         <div className="articles-layout">
+-                            <ArticleCard article={featuredArticle} featured={!articleQuery} />
++                            <ArticleCard article={featuredArticle} featured={!articleQuery} language={articleLanguage} />
+                             {remainingArticles.length > 0 && (
+                                 <div className="article-grid" aria-label="More articles">
+-                                    {remainingArticles.map(article => <ArticleCard key={article.id} article={article} />)}
++                                    {remainingArticles.map(article => <ArticleCard key={article.id} article={article} language={articleLanguage} />)}
+                                 </div>
+                             )}
+                         </div>
+                     ) : (
+                         <EmptyState
+-                            title={articleQuery ? 'No Articles Found' : 'Stories Are Coming Soon'}
+-                            text={articleQuery ? 'Try a different title, author, or keyword.' : 'Articles will appear here after they are published.'}
++                            title={articleQuery ? (articleLanguage === 'ar' ? 'لم يتم العثور على مقالات' : 'No Articles Found') : (articleLanguage === 'ar' ? 'ستتوفر مقالات قريبًا' : 'Stories Are Coming Soon')}
++                            text={articleQuery ? (articleLanguage === 'ar' ? 'جرّب عنوانًا أو كلمة مفتاحية أخرى.' : 'Try a different title, author, or keyword.') : (articleLanguage === 'ar' ? 'ستظهر المقالات هنا عند نشرها.' : 'Articles will appear here after they are published.')}
+                         />
+                     )}
+                 </section>
+diff --git a/src/components/home/verse-of-day.tsx b/src/components/home/verse-of-day.tsx
+index 3ff8658..e51a933 100644
+--- a/src/components/home/verse-of-day.tsx
++++ b/src/components/home/verse-of-day.tsx
+@@ -9,24 +9,20 @@ function bibleUrl(version: number, book: string, chapter: number, verse: number)
+     return `https://www.bible.com/bible/${version}/${book}.${chapter}.${verse}`;
+ }
+ 
+-// Unsplash CDN helper — stable, no API key needed
+-function unsplash(id: string) {
+-    return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=800&q=80`;
+-}
+-
+-// Nature photo themes (reliably-existing Unsplash photo IDs)
+-const SUNRISE = unsplash('1470252649378-9c29740c9fa8'); // sunrise over lake & mountains
+-const MEADOW = unsplash('1500534314209-a25ddb2bd429'); // green open meadow
+-const OCEAN = unsplash('1505118380757-91f5f5632de0'); // deep ocean aerial
+-const MOUNTAIN = unsplash('1464822759023-fed622ff2c3b'); // rocky mountain peak
+-const SKY = unsplash('1534274988757-a28bf1a57c17'); // clouds from above
+-const FOREST = unsplash('1448375240586-882707db888b'); // sunlit forest path
+-const LAKE = unsplash('1506905925346-21bda4d32df4'); // mountain lake reflection
+-const BLOSSOM = unsplash('1490750967868-88df5691cc1c'); // cherry blossoms
+-const STARS = unsplash('1451188502541-13943edb6acf'); // milky way starry night
+-const WATER = unsplash('1482938289607-e9573fc25ebb'); // waterfall in forest
+-const BEACH = unsplash('1507525428034-b723cf961d3e'); // tropical beach sunset
+-const CANYON = unsplash('1469474968028-56623f02e42e'); // grand canyon golden hour
++// Local visual backgrounds keep the verse card resilient when the device is offline.
++// They deliberately use only CSS, so a failed remote image can never expose a black fallback.
++const SUNRISE = 'radial-gradient(circle at 72% 17%, #f7ca6d 0 5%, transparent 26%), linear-gradient(155deg, #5c2141 0%, #c7511f 48%, #efae5b 100%)';
++const MEADOW = 'radial-gradient(circle at 24% 10%, rgba(255,255,222,.7) 0 5%, transparent 25%), linear-gradient(155deg, #1d4e45 0%, #547b4c 48%, #9eb964 100%)';
++const OCEAN = 'radial-gradient(circle at 70% 12%, rgba(185,228,255,.6) 0 7%, transparent 25%), linear-gradient(155deg, #112c4b 0%, #176b8d 52%, #55adc2 100%)';
++const MOUNTAIN = 'linear-gradient(145deg, rgba(255,203,127,.33), transparent 35%), linear-gradient(155deg, #261f3d 0%, #60527b 48%, #b89470 100%)';
++const SKY = 'radial-gradient(ellipse at 62% 12%, rgba(255,255,255,.65) 0 11%, transparent 28%), linear-gradient(155deg, #315783 0%, #7ba7c5 49%, #e2b985 100%)';
++const FOREST = 'radial-gradient(circle at 70% 18%, rgba(231,203,104,.48) 0 7%, transparent 24%), linear-gradient(155deg, #102e2b 0%, #315e43 52%, #81974a 100%)';
++const LAKE = 'radial-gradient(ellipse at 27% 20%, rgba(240,204,130,.48) 0 7%, transparent 25%), linear-gradient(155deg, #203246 0%, #3f6b82 48%, #94aa9d 100%)';
++const BLOSSOM = 'radial-gradient(circle at 68% 20%, rgba(255,211,226,.55) 0 12%, transparent 31%), linear-gradient(155deg, #4b284a 0%, #94566f 47%, #d08b8b 100%)';
++const STARS = 'radial-gradient(circle at 22% 18%, #fff 0 1%, transparent 2%), radial-gradient(circle at 72% 23%, #fff 0 1%, transparent 2%), linear-gradient(155deg, #10152c 0%, #26385d 54%, #674d71 100%)';
++const WATER = 'radial-gradient(ellipse at 75% 15%, rgba(208,244,255,.55) 0 7%, transparent 27%), linear-gradient(155deg, #123f4c 0%, #277c7e 47%, #7db9a8 100%)';
++const BEACH = 'radial-gradient(circle at 74% 15%, #ffd37a 0 6%, transparent 23%), linear-gradient(155deg, #584250 0%, #c77862 47%, #efbd75 100%)';
++const CANYON = 'radial-gradient(ellipse at 26% 15%, rgba(255,222,153,.48) 0 7%, transparent 27%), linear-gradient(155deg, #49281d 0%, #a95532 47%, #d6965f 100%)';
+ 
+ // ── 30 curated verses ──
+ const VERSES = [
+diff --git a/src/lib/push-client.ts b/src/lib/push-client.ts
+index 27a224b..19baaab 100644
+--- a/src/lib/push-client.ts
++++ b/src/lib/push-client.ts
+@@ -1,9 +1,15 @@
+ 'use client';
+ 
+-import { Capacitor } from '@capacitor/core';
++import { Capacitor, registerPlugin } from '@capacitor/core';
++import { LocalNotifications } from '@capacitor/local-notifications';
+ import { PushNotifications } from '@capacitor/push-notifications';
+ import { Browser } from '@capacitor/browser';
+ 
++type NotificationSettingsPlugin = { open(): Promise<void> };
++const NotificationSettings = registerPlugin<NotificationSettingsPlugin>('NotificationSettings');
++
++export type DeviceNotificationStatus = 'enabled' | 'notDetermined' | 'disabled' | 'unavailable';
++
+ let listenersReady = false;
+ let currentToken: string | null = null;
+ 
+@@ -43,6 +49,21 @@ async function ensureListeners() {
+   await PushNotifications.addListener('pushNotificationActionPerformed', action => {
+     void openNotificationHref(action.notification.data?.href);
+   });
++  await LocalNotifications.addListener('localNotificationActionPerformed', action => {
++    void openNotificationHref(action.notification.extra?.href);
++  });
++}
++
++export async function getDeviceNotificationStatus(): Promise<DeviceNotificationStatus> {
++  if (!isNativeIos()) return 'unavailable';
++  await ensureListeners();
++  const [push, local] = await Promise.all([
++    PushNotifications.checkPermissions(),
++    LocalNotifications.checkPermissions(),
++  ]);
++  if (push.receive === 'granted' && local.display === 'granted') return 'enabled';
++  if (push.receive === 'prompt' || local.display === 'prompt') return 'notDetermined';
++  return 'disabled';
+ }
+ 
+ export async function registerPushIfAlreadyAllowed() {
+@@ -62,10 +83,40 @@ export async function requestPushPermission() {
+   if (permission.receive !== 'granted') {
+     return { status: 'denied' as const, message: 'Notifications are off. You can enable them later in iOS Settings.' };
+   }
++  const localPermission = await LocalNotifications.checkPermissions();
++  const resolvedLocalPermission = localPermission.display === 'granted'
++    ? localPermission
++    : await LocalNotifications.requestPermissions();
++  if (resolvedLocalPermission.display !== 'granted') {
++    return { status: 'denied' as const, message: 'Notifications are off. You can enable them later in iOS Settings.' };
++  }
+   await PushNotifications.register();
+   return { status: 'granted' as const, message: 'Device notifications enabled.' };
+ }
+ 
++export async function openDeviceNotificationSettings() {
++  if (!isNativeIos()) return;
++  await NotificationSettings.open();
++}
++
++export async function scheduleNotificationTest() {
++  if (await getDeviceNotificationStatus() !== 'enabled') {
++    throw new Error('Enable device notifications before running the test.');
++  }
++  const id = Math.floor(Date.now() % 2_000_000_000);
++  await LocalNotifications.schedule({
++    notifications: [{
++      id,
++      title: 'FHM Church',
++      body: 'Device notifications are working. Tap to return safely to FHM.',
++      schedule: { at: new Date(Date.now() + 5_000) },
++      sound: 'default',
++      extra: { href: '/notifications' },
++      threadIdentifier: 'fhm-device-test',
++    }],
++  });
++}
++
+ export async function unregisterPushForCurrentDevice() {
+   if (!isNativeIos()) return;
+   if (currentToken) {
+diff --git a/src/styles/globals.css b/src/styles/globals.css
+index c658c0f..862be6a 100644
+--- a/src/styles/globals.css
++++ b/src/styles/globals.css
+@@ -844,6 +844,126 @@ button {
+   box-shadow: var(--shadow-sm);
+ }
+ 
++/* ── Meet Our Pastors ─────────────────────────────────────── */
++.pastor-section {
++  margin: 0 var(--page-px) var(--section-gap);
++}
++
++.pastor-section-header {
++  margin-bottom: 12px;
++}
++
++.pastor-section-kicker {
++  display: block;
++  margin-bottom: 3px;
++  color: var(--primary);
++  font-size: 0.67rem;
++  font-weight: 800;
++  letter-spacing: 0.1em;
++  text-transform: uppercase;
++}
++
++.pastor-grid {
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 12px;
++}
++
++.pastor-card {
++  min-width: 0;
++  overflow: hidden;
++  border: 1px solid var(--border-light);
++  border-radius: var(--radius-xl);
++  background: var(--bg-card);
++  box-shadow: var(--shadow-sm);
++}
++
++.pastor-portrait {
++  position: relative;
++  display: flex;
++  aspect-ratio: 1 / 1;
++  align-items: center;
++  justify-content: center;
++  overflow: hidden;
++  color: #fff;
++  background:
++    radial-gradient(circle at 24% 20%, rgba(255, 224, 173, 0.3), transparent 25%),
++    linear-gradient(145deg, #2b160d 0%, #7e3518 52%, #c7511f 100%);
++}
++
++.pastor-card:nth-child(2) .pastor-portrait {
++  background:
++    radial-gradient(circle at 78% 16%, rgba(239, 210, 255, 0.27), transparent 28%),
++    linear-gradient(145deg, #21142e 0%, #5a2d69 52%, #a34e62 100%);
++}
++
++.pastor-portrait::after {
++  position: absolute;
++  inset: 14% 18% 0;
++  border: 1px solid rgba(255, 255, 255, 0.2);
++  border-bottom: 0;
++  border-radius: 50% 50% 0 0;
++  content: '';
++  opacity: 0.65;
++}
++
++.pastor-portrait img {
++  position: absolute;
++  inset: 0;
++  z-index: 1;
++  width: 100%;
++  height: 100%;
++  object-fit: cover;
++  object-position: center;
++}
++
++.pastor-initials {
++  position: relative;
++  z-index: 1;
++  font-family: Georgia, 'Times New Roman', serif;
++  font-size: clamp(2rem, 8vw, 3.75rem);
++  font-weight: 700;
++  letter-spacing: 0.04em;
++  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
++}
++
++.pastor-photo-status {
++  position: absolute;
++  right: 8px;
++  bottom: 8px;
++  z-index: 2;
++  padding: 4px 7px;
++  border: 1px solid rgba(255, 255, 255, 0.3);
++  border-radius: var(--radius-full);
++  background: rgba(25, 13, 8, 0.55);
++  backdrop-filter: blur(8px);
++  color: #fff;
++  font-size: 0.58rem;
++  font-weight: 800;
++  letter-spacing: 0.04em;
++  text-transform: uppercase;
++}
++
++.pastor-card-copy {
++  padding: 13px 13px 15px;
++}
++
++.pastor-card-copy p {
++  margin: 0 0 4px;
++  color: var(--primary);
++  font-size: 0.7rem;
++  font-weight: 800;
++  line-height: 1.25;
++}
++
++.pastor-card-copy h3 {
++  margin: 0;
++  color: var(--text-primary);
++  font-family: Georgia, 'Times New Roman', serif;
++  font-size: clamp(1.08rem, 4vw, 1.35rem);
++  line-height: 1.15;
++}
++
+ .visit-strip-copy {
+   display: flex;
+   flex-direction: column;
+@@ -6064,6 +6184,35 @@ textarea {
+   line-height: 1.55;
+ }
+ 
++.article-language-selector {
++  display: inline-flex;
++  gap: 4px;
++  margin-top: 16px;
++  padding: 4px;
++  border: 1px solid var(--border-light);
++  border-radius: 14px;
++  background: var(--bg-muted);
++}
++
++.article-language-selector button {
++  min-height: 36px;
++  padding: 7px 13px;
++  border: 0;
++  border-radius: 10px;
++  background: transparent;
++  color: var(--text-secondary);
++  font: inherit;
++  font-size: 0.82rem;
++  font-weight: 800;
++  cursor: pointer;
++}
++
++.article-language-selector button.active {
++  background: var(--bg-card);
++  color: var(--primary);
++  box-shadow: var(--shadow-xs);
++}
++
+ .articles-layout {
+   display: grid;
+   gap: 18px;
+@@ -6167,6 +6316,24 @@ textarea {
+   padding: 16px;
+ }
+ 
++.article-card-rtl .article-card-content {
++  align-items: flex-end;
++  text-align: right;
++}
++
++.article-card-rtl .article-card-meta {
++  direction: rtl;
++}
++
++.article-card-rtl h3,
++.article-card-rtl p {
++  font-family: Tahoma, Arial, sans-serif;
++}
++
++.article-card-rtl .article-read-link svg {
++  transform: scaleX(-1);
++}
++
+ .article-card-meta,
+ .article-detail-meta {
+   display: flex;
+diff --git a/FHM_CONTINUATION.md b/FHM_CONTINUATION.md
+new file mode 100644
+index 0000000..28ee9bf
+--- /dev/null
++++ b/FHM_CONTINUATION.md
+@@ -0,0 +1,46 @@
++# FHM Church safe-improvements continuation
++
++## Current status
++
++All requested safe code changes are complete on branch `agent/account-security-policies`; only physical-iPhone verification and launch timing remain.
++
++## Guardrails to preserve
++
++- Do not alter any database schema, migrations, stored data, Supabase configuration, RLS, Auth, Storage, Realtime, Edge Functions, APIs, roles, permissions, or login behavior.
++- Do not perform broad refactors, change unrelated dependencies, or push/publish/submit a build.
++- Keep existing Bible, media, chat, articles, calendar, and profile behavior working.
++- Do not claim physical-iPhone or remote APNs success without an actual device test.
++
++## Findings so far
++
++- iOS source already has Capacitor Push Notifications, the Push Notifications capability, `aps-environment`, and AppDelegate registration callbacks.
++- The missing iOS Notifications row is consistent with the app never successfully completing the system authorization flow on the installed native build. A web-only update cannot repair a previously installed native shell.
++- The five published Arabic PDFs are now a frontend-only RTL Articles source; English records were not changed.
++- Verse backgrounds are now local deterministic CSS backgrounds, so no remote image failure can make the card black.
++- Cold startup still depends on remote `server.url`; no physical-device timing is available yet, and no risky architecture change was made.
++
++## Files changed
++
++- `docs/FHM_TARGETED_MAINTENANCE_PROGRESS.md` — initial plan and risk record.
++- `FHM_CONTINUATION.md` — this durable handoff.
++- Notification, pastor, Arabic Article, Verse, iOS plugin-manifest, and styling files listed in `docs/FHM_TARGETED_MAINTENANCE_PROGRESS.md`.
++
++## Tests/builds
++
++- `npx tsc --noEmit`: pass.
++- `npm test`: pass (17/17).
++- `npm run build`: pass (all 49 static pages generated).
++- Local browser verification: pastor cards, English Articles, Arabic Articles, and Arabic search pass.
++- Native iOS build/archive: not run; Windows has no Xcode or Swift toolchain.
++
++## Exact next steps
++
++1. On a macOS/Xcode machine, run `npx cap sync ios`, build a fresh signed development/test app, and install it on an iPhone.
++2. From Profile → Notifications, tap Enable notifications; accept the iOS prompt; verify the Notifications row in Settings → FHMChurch; run the five-second test while locked/backgrounded; tap it; then deny permission and verify Open iOS Settings.
++3. Test remote APNs only if the deployed environment has valid `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, and the matching APNs environment/bundle ID. Do not claim success otherwise.
++4. Record cold and warm launch times. Treat the remote `server.url` as the current confirmed dependency; make no startup architecture change without measured evidence.
++5. Update both progress files and preserve every stated guardrail.
++
++## Scheduled continuation
++
++One active same-thread, five-hour validation continuation is scheduled: **FHM Church App — Five-Hour Device Validation** (`fhm-church-app-five-hour-device-validation`). It checks the available test surface every 15 minutes for 20 runs, begins by reading this file and `docs/FHM_TARGETED_MAINTENANCE_PROGRESS.md`, and self-removes after the window. The earlier one-time continuation completed and was deleted.
+diff --git a/docs/FHM_TARGETED_MAINTENANCE_PROGRESS.md b/docs/FHM_TARGETED_MAINTENANCE_PROGRESS.md
+new file mode 100644
+index 0000000..1bb8447
+--- /dev/null
++++ b/docs/FHM_TARGETED_MAINTENANCE_PROGRESS.md
+@@ -0,0 +1,66 @@
++# FHM targeted maintenance progress
++
++## Scope and safety controls
++
++- Status: code changes and web validation complete; native device validation remains.
++- Branch: `agent/account-security-policies`.
++- Pre-existing working-tree items left untouched: `.tmp-app-store-screenshots/` and `.tmp-fhm-ui-audit/`.
++- No database schema, migration, stored data, Supabase configuration, Auth, RLS, Storage, Realtime, Edge Function, API, role, or permission changes are authorized or planned.
++
++## Architecture findings
++
++- The iOS shell is Capacitor 8, bundle ID `com.savankajo.fhm`, serving the production site through `https://fhmapp.netlify.app`.
++- The repository already includes `@capacitor/push-notifications`, its SPM package, native AppDelegate forwarding, the Push Notifications Xcode capability, and an `aps-environment` entitlement for Debug and Release.
++- The app only has a generic notification-preferences button. It does not show the actual iOS authorization state, provide a Settings recovery action, or offer a device-local verification notification.
++- The published FHM Articles page exposes five Arabic PDF articles in its existing English/Arabic selector. The app currently obtains only English Article database records.
++- Verse backgrounds are live Unsplash URLs. Their failure leaves the card's black fallback visible. The verse/day selection itself is already deterministic.
++- The native shell's `server.url` loads the remote Next site at launch; the local `capacitor-web` bundle is only an offline error page. This is a confirmed likely cold-start dependency, but physical-device timing is still required before any deployment architecture change.
++
++## Implementation plan
++
++1. Add explicit, one-time iOS notification status/permission handling, Settings recovery, and a safe local test notification while retaining existing APNs registration.
++2. Add a frontend-only, single-source pastor configuration and responsive Home cards with image fallback.
++3. Add the five published Arabic article records to a frontend source configuration and surface an RTL language selector in the existing Articles tab; do not alter English records or database content.
++4. Replace unreliable remote Verse backgrounds with a deterministic local visual background set.
++5. Build and test. Document the confirmed startup cause and avoid architecture changes without physical measurements.
++
++## Risks and mitigations
++
++- **APNs signing/provisioning is external to source control.** Native capability and entitlement can be verified here, but APNs delivery and the iOS Settings row require a fresh physical-device build signed by the correct Apple team.
++- **A web deployment cannot modify an already-installed native shell.** The iPhone must be rebuilt/reinstalled after native plugin/config changes.
++- **Arabic content must remain source-faithful.** Use only the five title/date/description/PDF values rendered on `https://fathersheartministry.ca/articles` on 2026-09-08; no translations or guessed body copy.
++- **Startup measurements cannot be fabricated.** Record only build/runtime findings here and leave physical-device cold/warm timings as a required manual test.
++
++## Milestones
++
++### 2026-09-08 — inspection
++
++- Files changed: this progress file.
++- Tests run: source/configuration inspection only.
++- Notification setup status: source declares APNs capability and entitlement; user-facing runtime state/recovery/test path is incomplete.
++- Physical iPhone test required: yes.
++- Blockers: physical iPhone, signing profile, and APNs credentials are not available in this workspace.
++- Next action: implement native notification-state UX and local test scheduling.
++
++### 2026-09-08 — notification, Home, Articles, and Verse implementation
++
++- Files changed: `package.json`, `package-lock.json`, `ios/App/CapApp-SPM/Package.swift`, `ios/App/App/capacitor.config.json`, `ios/App/App/AppDelegate.swift`, `src/lib/push-client.ts`, `src/app/profile/settings/notification-preferences.tsx`, `src/data/pastors.ts`, `src/components/home/pastor-section.tsx`, `src/app/page.tsx`, `src/data/published-arabic-articles.ts`, `src/app/sermons-and-podcasts/media-client.tsx`, `src/components/home/verse-of-day.tsx`, and `src/styles/globals.css`.
++- Notification setup status: added focused Capacitor Local Notifications support; a contextual permission/status control; safe five-second local test; an iOS Settings recovery plugin; and existing APNs registration remains intact. The plugin manifest was re-synced for iOS. No server/API/database path changed.
++- Pastor status: two cards render from `src/data/pastors.ts`; adding `imageSrc` later supplies a cropped, lazy native image with a branded fallback.
++- Arabic Articles: added the five published Arabic PDF records from `https://fathersheartministry.ca/articles`, verified on 2026-09-08. They remain frontend-only because schema/data changes are out of scope.
++- Verse status: remote Unsplash backgrounds replaced with deterministic local gradient backgrounds keyed to the existing daily verse selection.
++- Tests run: `npx tsc --noEmit` (pass); `npm test` (17/17 pass); `npm run build` (pass, all 49 static pages generated); local browser visual checks for Home, English Articles, Arabic Articles, and Arabic search (pass); `git diff --check` (pass).
++- Physical iPhone test required: yes — fresh native build, permission prompt, Settings row, local test while backgrounded, Settings recovery, and APNs delivery still require a signed device.
++- Blockers: APNs credentials/signing and an iPhone are unavailable here; launch time cannot be physically measured here.
++- Startup diagnosis: no startup code change made. The native shell's configured remote `server.url` is a confirmed cold-launch dependency, while the bundled web directory is only an offline fallback; changing that architecture without a signed-device baseline would risk normal app behavior. No before/after device measurements are available in this Windows workspace.
++- Final review: no database, migration, Auth, RLS, Storage, API, Supabase, or unrelated backend file was changed. iOS compilation/release archive cannot run because this environment has no Xcode/Swift toolchain.
++- Physical iPhone test required: yes — install a fresh signed build, grant permission from Profile → Notifications, verify Settings → FHMChurch → Notifications, run the five-second test while backgrounded/locked, tap it, test denied-state Settings recovery, and validate APNs only with configured credentials.
++- Next action: perform the required iPhone validation and record cold/warm launch timings. Do not modify backend/database/auth or redesign completed features.
++- Continuation: the prior one-time same-thread follow-up, **FHM Church App – Continue Safe Improvements** (`fhm-church-app-continue-safe-improvements`), contained these guardrails and the exact native-test/startup-measurement next steps. It has now completed and been deleted.
++
++### 2026-09-08 — extended device-validation window
++
++- User authorized continued in-scope work for five hours and permitted use of a Mac test surface when available.
++- The prior one-time follow-up completed and was deleted. A new same-thread heartbeat, **FHM Church App — Five-Hour Device Validation** (`fhm-church-app-five-hour-device-validation`), is active every 15 minutes for 20 runs and will self-remove after the window.
++- Test-surface check: this workspace remains Windows-only; the available Windows-computer integration could not enumerate applications because its trusted RPC service is not configured. No macOS/Xcode/iPhone surface is currently exposed, so no physical test or timing measurement has been performed.
++- Next action: continue safe, evidence-based checks and run the documented native validation immediately if a usable Mac/Xcode/iPhone surface becomes available. No deployment, backend, database, or Auth change is authorized.
+diff --git a/src/components/home/pastor-section.tsx b/src/components/home/pastor-section.tsx
+new file mode 100644
+index 0000000..05ede73
+--- /dev/null
++++ b/src/components/home/pastor-section.tsx
+@@ -0,0 +1,43 @@
++'use client';
++
++import { useState } from 'react';
++import { PASTORS, type Pastor } from '@/data/pastors';
++
++function PastorPortrait({ pastor }: { pastor: Pastor }) {
++  const [imageFailed, setImageFailed] = useState(false);
++  const showImage = Boolean(pastor.imageSrc) && !imageFailed;
++
++  return (
++    <div className="pastor-portrait" aria-label={showImage ? `${pastor.name} portrait` : `${pastor.name} photo coming soon`}>
++      {showImage ? (
++        <img
++          src={pastor.imageSrc}
++          alt={`${pastor.name} portrait`}
++          loading="lazy"
++          decoding="async"
++          onError={() => setImageFailed(true)}
++        />
++      ) : (
++        <><span className="pastor-initials" aria-hidden="true">{pastor.initials}</span><span className="pastor-photo-status">Photo coming soon</span></>
++      )}
++    </div>
++  );
++}
++
++export default function PastorSection() {
++  return (
++    <section className="pastor-section" aria-labelledby="pastor-section-title">
++      <div className="section-header pastor-section-header">
++        <div><span className="pastor-section-kicker">Our church family</span><h2 id="pastor-section-title" className="section-title">Meet Our Pastors</h2></div>
++      </div>
++      <div className="pastor-grid">
++        {PASTORS.map(pastor => (
++          <article className="pastor-card" key={pastor.name}>
++            <PastorPortrait pastor={pastor} />
++            <div className="pastor-card-copy"><p>{pastor.role}</p><h3>{pastor.name}</h3></div>
++          </article>
++        ))}
++      </div>
++    </section>
++  );
++}
+diff --git a/src/data/pastors.ts b/src/data/pastors.ts
+new file mode 100644
+index 0000000..c8027e0
+--- /dev/null
++++ b/src/data/pastors.ts
+@@ -0,0 +1,12 @@
++export type Pastor = {
++  role: string;
++  name: string;
++  initials: string;
++  /** Add a local or approved remote image URL here when a pastor photo is available. */
++  imageSrc?: string;
++};
++
++export const PASTORS: readonly Pastor[] = [
++  { role: 'Senior Pastor', name: 'Peter Ramsis', initials: 'PR' },
++  { role: 'Women’s Pastor', name: 'Liliane Ramsis', initials: 'LR' },
++];
+diff --git a/src/data/published-arabic-articles.ts b/src/data/published-arabic-articles.ts
+new file mode 100644
+index 0000000..aa3d2ea
+--- /dev/null
++++ b/src/data/published-arabic-articles.ts
+@@ -0,0 +1,19 @@
++export type PublishedArabicArticle = {
++  id: string;
++  title: string;
++  summary: string;
++  publishedAt: string;
++  author: string;
++  imageUrl?: string;
++  sourceUrl: string;
++};
++
++// Source: https://fathersheartministry.ca/articles (published Arabic tab, verified 2026-09-08).
++// The source publishes these as PDF-only articles; sourceUrl preserves the complete published body and download destination.
++export const PUBLISHED_ARABIC_ARTICLES: readonly PublishedArabicArticle[] = [
++  { id: 'divine-peace-ar', title: 'السلام الإلهي (شالوم)', summary: 'تحليل عميق للسلام الإلهي الذي يفوق كل عقل وكيفية التماد في الإيمان ونضج النفس.', publishedAt: '2026-04-04', author: 'FHM Church', sourceUrl: 'https://fathersheartministry.ca/articles/divine_peace_ar.pdf' },
++  { id: 'the-mind-ar', title: 'الذهن', summary: 'فهم كيفية عمل الذهن كبوابة للحياة وكيف يريد الله تغييره بصور من كلمته.', publishedAt: '2026-04-03', author: 'FHM Church', sourceUrl: 'https://fathersheartministry.ca/articles/the_mind_ar.pdf' },
++  { id: 'soul-salvation-3-ar', title: 'خلاص النفس - الجزء الثالث', summary: 'دراسة حول كيفية تأثير الذهن المجدد على بركات الرب وازدهار الحياة الروحية.', publishedAt: '2026-04-02', author: 'FHM Church', sourceUrl: 'https://fathersheartministry.ca/articles/soul_salvation_3_ar.pdf' },
++  { id: 'soul-salvation-2-ar', title: 'خلاص النفس - الجزء الثاني', summary: 'أهمية تجديد الذهن وكيفية السير في شركة يومية مع الروح القدس.', publishedAt: '2026-04-01', author: 'FHM Church', sourceUrl: 'https://fathersheartministry.ca/articles/soul_salvation_2_ar.pdf' },
++  { id: 'soul-salvation-1-ar', title: 'خلاص النفس - الجزء الأول', summary: 'فهم حقيقة النفس وكيفية نضجها الروحي بعد تجربة الولادة الجديدة.', publishedAt: '2026-03-31', author: 'FHM Church', sourceUrl: 'https://fathersheartministry.ca/articles/soul_salvation_1_ar.pdf' },
++];

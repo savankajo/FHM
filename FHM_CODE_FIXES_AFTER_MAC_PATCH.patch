@@ -1,0 +1,104 @@
+diff --git a/capacitor.config.ts b/capacitor.config.ts
+--- a/capacitor.config.ts
++++ b/capacitor.config.ts
+@@ -5,9 +5,11 @@ const config: CapacitorConfig = {
+   appId: 'com.savankajo.fhm',
+   appName: 'FHM',
+   webDir: 'capacitor-web',
++  backgroundColor: '#0A0A0AFF',
+   server: {
+     url: 'https://fhmapp.netlify.app',
+-    cleartext: false
++    cleartext: false,
++    errorPath: 'index.html',
+   },
+   plugins: {
+     PushNotifications: {
+diff --git a/src/app/sermons-and-podcasts/media-client.tsx b/src/app/sermons-and-podcasts/media-client.tsx
+--- a/src/app/sermons-and-podcasts/media-client.tsx
++++ b/src/app/sermons-and-podcasts/media-client.tsx
+@@ -120,11 +120,11 @@ function ArticleCard({ article, featured = false, language = 'en' }: { article:
+ function ArticleCard({ article, featured = false, language = 'en' }: { article: Article | PublishedArabicArticle; featured?: boolean; language?: ArticleLanguage }) {
+     const isPublishedArabic = 'sourceUrl' in article;
+-    const accessLabel = isPublishedArabic ? 'PDF Article' : isRestricted(article) ? 'Team article' : 'Article';
++    const accessLabel = isPublishedArabic ? 'مقال PDF' : isRestricted(article) ? 'Team article' : 'Article';
+     const date = new Date(article.publishedAt);
+     const content = <>
+             <div
+                 className={`article-card-media${article.imageUrl ? '' : ' fallback'}`}
+                 style={article.imageUrl ? { backgroundImage: `url(${article.imageUrl})` } : undefined}
+                 role="img"
+-                aria-label={article.imageUrl ? `${article.title} featured image` : 'Father’s Heart Journal'}
++                aria-label={article.imageUrl ? `${article.title} featured image` : language === 'ar' ? 'مجلة قلب الآب' : 'Father’s Heart Journal'}
+             >
+@@ -147,9 +147,9 @@ function ArticleCard({ article, featured = false, language = 'en' }: { article:
+         : <Link href={`/articles/${article.id}`} className={className}>{content}</Link>;
+ }
+ 
+-function EmptyState({ title, text }: { title: string; text: string }) {
++function EmptyState({ title, text, language = 'en' }: { title: string; text: string; language?: ArticleLanguage }) {
+     return (
+-        <div className="empty-state media-empty-state">
++        <div className={`empty-state media-empty-state${language === 'ar' ? ' article-empty-rtl' : ''}`} lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'}>
+             <div className="empty-state-icon">Media</div>
+             <h2>{title}</h2>
+             <p>{text}</p>
+@@ -305,11 +305,11 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }:
+                         </div>
+                     )}
+ 
+-                    <div className="articles-intro">
++                    <div className={`articles-intro${articleLanguage === 'ar' ? ' articles-intro-rtl' : ''}`} lang={articleLanguage} dir={articleLanguage === 'ar' ? 'rtl' : 'ltr'}>
+                         <p className="page-kicker">Father’s Heart Journal</p>
+                         <h2>{articleLanguage === 'ar' ? 'مقالات للرحلة' : 'Stories for a growing faith'}</h2>
+                         <p>{articleLanguage === 'ar' ? 'اقرأ تأملات وموارد منشورة من خدمة قلب الآب.' : 'Thoughtful teaching and encouragement from our church community.'}</p>
+-                        <div className="article-language-selector" role="group" aria-label="Article language">
++                        <div className="article-language-selector" role="group" aria-label="Article language" dir="ltr">
+                             <button type="button" className={articleLanguage === 'en' ? 'active' : ''} aria-pressed={articleLanguage === 'en'} onClick={() => { setArticleLanguage('en'); setArticleSearch(''); }}>English</button>
+                             <button type="button" className={articleLanguage === 'ar' ? 'active' : ''} aria-pressed={articleLanguage === 'ar'} lang="ar" onClick={() => { setArticleLanguage('ar'); setArticleSearch(''); }}>العربية</button>
+                         </div>
+@@ -337,8 +337,9 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }:
+                         </div>
+                     ) : (
+                         <EmptyState
+                             title={articleQuery ? (articleLanguage === 'ar' ? 'لم يتم العثور على مقالات' : 'No Articles Found') : (articleLanguage === 'ar' ? 'ستتوفر مقالات قريبًا' : 'Stories Are Coming Soon')}
+                             text={articleQuery ? (articleLanguage === 'ar' ? 'جرّب عنوانًا أو كلمة مفتاحية أخرى.' : 'Try a different title, author, or keyword.') : (articleLanguage === 'ar' ? 'ستظهر المقالات هنا عند نشرها.' : 'Articles will appear here after they are published.')}
++                            language={articleLanguage}
+                         />
+                     )}
+                 </section>
+diff --git a/src/components/home/verse-of-day.tsx b/src/components/home/verse-of-day.tsx
+--- a/src/components/home/verse-of-day.tsx
++++ b/src/components/home/verse-of-day.tsx
+@@ -296,5 +296,5 @@ export default function VerseOfTheDayCard() {
+             <div
+                 className={`votd-card ${mounted ? 'votd-visible' : 'votd-hidden'}`}
+-                style={{ backgroundImage: `url(${verse.bg})` }}
++                style={{ backgroundImage: verse.bg }}
+             >
+                 <div className="votd-overlay" />
+diff --git a/src/styles/globals.css b/src/styles/globals.css
+--- a/src/styles/globals.css
++++ b/src/styles/globals.css
+@@ -6179,9 +6179,21 @@
+ .articles-intro > p:last-child {
+   max-width: 62ch;
+   margin: 0;
+   color: var(--text-secondary);
+   font-size: 0.95rem;
+   line-height: 1.55;
+ }
+ 
++.articles-intro-rtl {
++  text-align: right;
++}
++
++.articles-intro-rtl > p:last-child {
++  margin-left: auto;
++}
++
++.article-empty-rtl {
++  text-align: right;
++}
++
+ .article-language-selector {
