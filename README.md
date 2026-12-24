@@ -1,13 +1,13 @@
 # FHM Church
 
-The live website is [fhmapp.netlify.app](https://fhmapp.netlify.app/). The source code is in [savankajo/FHM](https://github.com/savankajo/FHM). The latest working files are on the `codex/professional-app-redesign` branch.
+The live website is [fhmapp.netlify.app](https://fhmapp.netlify.app/). The source code is in [savankajo/FHM](https://github.com/savankajo/FHM). The current version is on the `main` branch.
 
 ## Open the project on another PC
 
 Install [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/), then run:
 
 ```powershell
-git clone --branch codex/professional-app-redesign https://github.com/savankajo/FHM.git
+git clone https://github.com/savankajo/FHM.git
 cd FHM
 npm ci
 Copy-Item .env.example .env
