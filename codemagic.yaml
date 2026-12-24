@@ -37,3 +37,38 @@ workflows:
           ditto -c -k --keepParent "$app" artifacts/FHM-simulator.zip
     artifacts:
       - artifacts/FHM-simulator.zip
+
+  fhm-ios-release:
+    name: FHM Church signed IPA (manual, artifact only)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: "Codemagic FHM"
+    environment:
+      xcode: latest
+      node: "24"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.savankajo.fhm
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+    scripts:
+      - name: Install locked dependencies and sync the Capacitor shell
+        script: |
+          set -eu
+          npm ci
+          test -f capacitor-web/index.html
+          ./node_modules/.bin/cap sync ios
+          test -f ios/App/CapApp-SPM/Package.swift
+      - name: Resolve Swift packages and apply existing signing profiles
+        script: |
+          set -eu
+          xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME"
+          xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Archive and export the signed IPA
+        script: |
+          set -eu
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
