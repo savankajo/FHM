@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
+import { createSessionToken, getSession, setSessionCookie } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { CURRENT_TERMS_VERSION } from '@/lib/terms';
 
-export async function GET() {
+export async function GET(request: Request) {
     const session = await getSession();
 
     if (!session) {
@@ -23,5 +23,7 @@ export async function GET() {
         },
     });
 
-    return NextResponse.json({ user: user ? { ...user, termsAccepted: user.termsAcceptedVersion === CURRENT_TERMS_VERSION, termsVersion: CURRENT_TERMS_VERSION } : null });
+    const response = NextResponse.json({ user: user ? { ...user, termsAccepted: user.termsAcceptedVersion === CURRENT_TERMS_VERSION, termsVersion: CURRENT_TERMS_VERSION } : null });
+    if (user) setSessionCookie(response, createSessionToken(user.id, user.role), request);
+    return response;
 }

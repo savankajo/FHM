@@ -1,10 +1,32 @@
 import UIKit
 import Capacitor
 
+@objc(NotificationSettingsPlugin)
+class NotificationSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "NotificationSettingsPlugin"
+    let jsName = "NotificationSettings"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func open(_ call: CAPPluginCall) {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else {
+            call.reject("Could not create the iOS Settings URL.")
+            return
+        }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:]) { success in
+                success ? call.resolve() : call.reject("Could not open iOS Settings.")
+            }
+        }
+    }
+}
+
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
+    private var notificationSettingsPluginRegistered = false
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
@@ -27,6 +49,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
+        if !notificationSettingsPluginRegistered,
+           let bridgeViewController = window?.rootViewController as? CAPBridgeViewController,
+           let bridge = bridgeViewController.bridge {
+            bridge.registerPluginType(NotificationSettingsPlugin.self)
+            notificationSettingsPluginRegistered = true
+        }
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

@@ -39,3 +39,7 @@ next-env.d.ts
 
 # Local source archive used to regenerate the bundled AVD data.
 .tmp-avd/
+
+# Local audit output and one-off scripts
+.tmp-*/
+.tmp-*.cjs

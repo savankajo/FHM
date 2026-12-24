@@ -12,6 +12,7 @@
 - Chat membership authorization, 48-hour message expiry, safe-area layout, app icon and launch assets.
 - iOS bundle ID: `com.savankajo.fhm`; display name: `FHMChurch`.
 - Native APNs notifications for team messages, event invitations and two-hour reminders, live services, and newly published media, with category preferences and deep links.
+- Release prepared: **Notifications** — version 1.0.2, build 21.
 
 ## Required owner actions before submission
 
@@ -25,7 +26,7 @@
 8. Archive and test on physical iPhone and iPad: policy consent/decline, registration, sign-in/out, account deletion, every external link/media URL, calendar export, text/poll rejection, chat report/block/unblock, admin sanctions, offline/error states, rotation, safe areas, Dynamic Type, VoiceOver, and dark-mode contrast. Record results in `docs/APP_STORE_GUIDELINE_1_2.md`.
 9. Confirm ownership/licenses for the logo, Unsplash imagery, sermon/podcast media, Bible translation text, and all screenshots.
 10. Configure signing, version/build numbers, App Store category, description, keywords, copyright, Support URL, Privacy Policy URL, and review contact in App Store Connect.
-11. Enable Push Notifications for the `com.savankajo.fhm` App ID, create an APNs signing key, and configure the five `APNS_*` environment variables in Netlify before uploading build 19.
+11. Enable Push Notifications for the `com.savankajo.fhm` App ID, create an APNs signing key, and configure the five `APNS_*` environment variables in Netlify before uploading build 21.
 
 ## Suggested Review Notes
 
