@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import skeleton from '../../ios/App/App/Assets.xcassets/HomeSkeleton.imageset/HomeSkeleton.svg';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getSession } from '@/lib/auth';
@@ -20,7 +22,20 @@ function formatEventDate(date: Date) {
   }).format(date);
 }
 
-export default async function HomePage() {
+export default function HomePage() {
+  return (
+    <Suspense fallback={
+      <div className="home-skeleton" role="status" aria-label="Loading Father's Heart Church">
+        <Image src="/logo.png" width={48} height={48} alt="" priority />
+        <Image src={skeleton} alt="" priority unoptimized />
+      </div>
+    }>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+async function HomeContent() {
   const session = await getSession();
   const isAdmin = session?.role === 'ADMIN';
   const [permissionResult, teams, liveLink, nextEvent, sermonCandidates, podcastCandidates, pastorProfiles] = await Promise.all([

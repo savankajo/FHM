@@ -17,17 +17,28 @@
                         <autoresizingMask key="autoresizingMask"/>
                         <subviews>
                             <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" translatesAutoresizingMaskIntoConstraints="NO" image="StartupLogo" id="fhm-logo-view">
-                                <rect key="frame" x="131.5" y="277.5" width="112" height="112"/>
+                                <rect key="frame" x="18" y="32" width="48" height="48"/>
                                 <constraints>
-                                    <constraint firstAttribute="width" constant="112" id="fhm-logo-width"/>
-                                    <constraint firstAttribute="height" constant="112" id="fhm-logo-height"/>
+                                    <constraint firstAttribute="width" constant="48" id="fhm-logo-width"/>
+                                    <constraint firstAttribute="height" constant="48" id="fhm-logo-height"/>
+                                </constraints>
+                            </imageView>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="HomeSkeleton" translatesAutoresizingMaskIntoConstraints="NO" id="fhm-cards">
+                                <rect key="frame" x="18" y="96" width="339" height="585"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" relation="lessThanOrEqual" constant="480" id="cards-max"/>
+                                    <constraint firstAttribute="width" secondItem="fhm-cards" secondAttribute="height" multiplier="350:604" id="cards-ratio"/>
                                 </constraints>
                             </imageView>
                         </subviews>
+                        <viewLayoutGuide key="safeArea" id="fhm-safe"/>
                         <color key="backgroundColor" white="0.0392156862745098" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                         <constraints>
-                            <constraint firstItem="fhm-logo-view" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="fhm-logo-center-x"/>
-                            <constraint firstItem="fhm-logo-view" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" id="fhm-logo-center-y"/>
+                            <constraint firstItem="fhm-logo-view" firstAttribute="top" secondItem="fhm-safe" secondAttribute="top" constant="12" id="logo-top"/>
+                            <constraint firstItem="fhm-logo-view" firstAttribute="leading" secondItem="fhm-cards" secondAttribute="leading" id="logo-left"/>
+                            <constraint firstItem="fhm-cards" firstAttribute="top" secondItem="fhm-logo-view" secondAttribute="bottom" constant="16" id="cards-top"/>
+                            <constraint firstItem="fhm-cards" firstAttribute="centerX" secondItem="fhm-safe" secondAttribute="centerX" id="cards-center"/>
+                            <constraint firstItem="fhm-cards" firstAttribute="width" secondItem="fhm-safe" secondAttribute="width" constant="-36" priority="999" id="cards-width"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -37,6 +48,7 @@
         </scene>
     </scenes>
     <resources>
+        <image name="HomeSkeleton" width="350" height="604"/>
         <image name="StartupLogo" width="112" height="112"/>
     </resources>
 </document>

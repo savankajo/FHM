@@ -1,0 +1,39 @@
+workflows:
+  fhm-ios-simulator:
+    name: FHM Church iOS simulator (manual, unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+      node: "24"
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+    scripts:
+      - name: Install locked dependencies and sync Capacitor
+        script: |
+          set -eu
+          npm ci
+          # The native shell bundles capacitor-web and loads the hosted Next.js site.
+          test -f capacitor-web/index.html
+          ./node_modules/.bin/cap sync ios
+          test -f ios/App/CapApp-SPM/Package.swift
+      - name: Resolve Swift packages
+        script: |
+          set -eu
+          xcodebuild -resolvePackageDependencies \
+            -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" \
+            -derivedDataPath "$CM_BUILD_DIR/DerivedData"
+      - name: Build and package the unsigned simulator app
+        script: |
+          set -eu
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$CM_BUILD_DIR/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO build
+          app="$CM_BUILD_DIR/DerivedData/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "$app"
+          mkdir -p artifacts
+          ditto -c -k --keepParent "$app" artifacts/FHM-simulator.zip
+    artifacts:
+      - artifacts/FHM-simulator.zip

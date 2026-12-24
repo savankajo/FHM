@@ -83,3 +83,26 @@
   .action-icon-circle { width: 42px; height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) { .action-item, .admin-tool-card { transition: none; } .action-item:hover { transform: none; } }
+
+.home-skeleton {
+  width: min(480px, 100% - 36px);
+  margin: 0 auto;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+.home-skeleton img:last-child {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-skeleton img:last-child {
+    animation: home-loading 1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes home-loading {
+  to { opacity: 0.65; }
+}
