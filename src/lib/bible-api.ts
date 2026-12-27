@@ -8,7 +8,7 @@ export const BIBLE_VERSIONS = {
 export type BibleVersion = keyof typeof BIBLE_VERSIONS;
 
 export function isBibleVersion(value: string): value is BibleVersion {
-  return value in BIBLE_VERSIONS;
+  return Object.hasOwn(BIBLE_VERSIONS, value);
 }
 
 export async function bibleApi(path: string) {

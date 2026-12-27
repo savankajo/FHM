@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { BIBLE_VERSIONS } from '@/lib/bible-api';
 import { normalizeVerseNumbers } from '@/app/bible/verse-selection';
 import { Prisma } from '@prisma/client';
-import { bibleAnnotationOwner } from '@/lib/bible-annotations';
+import { bibleAnnotationOwner, parseDeviceReference } from '@/lib/bible-annotations';
 
 const HIGHLIGHT_COLORS = new Set(['yellow', 'green', 'blue', 'pink']);
 
@@ -14,7 +14,7 @@ function readReference(body: Record<string, unknown>) {
     const chapterId = typeof body.chapterId === 'string' ? body.chapterId.trim() : '';
     const chapterReference = typeof body.chapterReference === 'string' ? body.chapterReference.trim() : '';
     const verses = normalizeVerseNumbers(Array.isArray(body.verses) ? body.verses.map(Number) : []);
-    if (!(version in BIBLE_VERSIONS) || !bookId || bookId.length > 100 || !chapterId || chapterId.length > 160 || chapterReference.length > 160 || verses.length === 0 || verses.length > 100) {
+    if (!(version in BIBLE_VERSIONS) || !bookId || bookId.length > 100 || !chapterId || chapterId.length > 160 || chapterReference.length > 160 || verses.length === 0 || verses.length > 200) {
         return null;
     }
     return { version, bookId, chapterId, chapterReference: chapterReference || chapterId, verses, verseKey: verses.join(',') };
@@ -29,7 +29,7 @@ export async function GET() {
         prisma.bibleHighlight.findMany({ where: owner, orderBy: { updatedAt: 'desc' } }),
         prisma.bibleNote.findMany({ where: owner, orderBy: { updatedAt: 'desc' } }),
     ]);
-    return NextResponse.json({ highlights, notes });
+    return NextResponse.json({ highlights, notes }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(request: Request) {
@@ -46,13 +46,13 @@ export async function POST(request: Request) {
             if (!rawEntry || typeof rawEntry !== 'object') continue;
             const entry = rawEntry as { key?: unknown; color?: unknown; note?: unknown };
             if (typeof entry.key !== 'string') continue;
-            const match = entry.key.match(/^([^:]+):(.+):(\d+)$/);
-            if (!match || !(match[1] in BIBLE_VERSIONS)) continue;
-            const [, version, chapterId, verseValue] = match;
-            const verse = Number(verseValue);
-            if (!chapterId || chapterId.length > 160 || !Number.isInteger(verse) || verse < 1) continue;
+            const parsed = parseDeviceReference(entry.key);
+            if (!parsed || !Object.hasOwn(BIBLE_VERSIONS, parsed.version)) continue;
+            const { version, chapterId, verses } = parsed;
+            const verse = verses[0];
+            const verseKey = verses.join(',');
             const bookId = chapterId.split('.')[0] || chapterId;
-            if (typeof entry.color === 'string' && HIGHLIGHT_COLORS.has(entry.color)) {
+            if (verses.length === 1 && typeof entry.color === 'string' && HIGHLIGHT_COLORS.has(entry.color)) {
                 operations.push(prisma.bibleHighlight.upsert({
                     where: { userId_version_chapterId_verse: { userId: owner.userId, version, chapterId, verse } },
                     create: { userId: owner.userId, version, bookId, chapterId, chapterReference: chapterId, verse, color: entry.color },
@@ -62,8 +62,8 @@ export async function POST(request: Request) {
             const note = typeof entry.note === 'string' ? entry.note.trim() : '';
             if (note && note.length <= 2000) {
                 operations.push(prisma.bibleNote.upsert({
-                    where: { userId_version_chapterId_verseKey: { userId: owner.userId, version, chapterId, verseKey: String(verse) } },
-                    create: { userId: owner.userId, version, bookId, chapterId, chapterReference: chapterId, verseKey: String(verse), verses: [verse], note },
+                    where: { userId_version_chapterId_verseKey: { userId: owner.userId, version, chapterId, verseKey } },
+                    create: { userId: owner.userId, version, bookId, chapterId, chapterReference: chapterId, verseKey, verses, note },
                     update: {},
                 }));
             }

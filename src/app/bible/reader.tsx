@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './reading.css';
+import { bookSearchKey, parseDeviceReference } from '@/lib/bible-annotations';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BIBLE_VERSIONS, BibleVersion } from '@/lib/bible-api';
 import { BIBLE_READING_MEMORY_KEY, parseBibleReadingMemory, serializeBibleReadingMemory } from '@/lib/bible-reading-memory';
 import { buildVerseSelectionText, formatVerseRanges, normalizeVerseNumbers, toggleVerseNumber } from './verse-selection';
@@ -21,8 +23,19 @@ const RECENTS_KEY = 'fhm-bible-recents-v1';
 const COLORS = ['', 'yellow', 'green', 'blue', 'pink'];
 const COLOR_LABELS: Record<string, string> = { '': 'Remove highlight', yellow: 'Yellow highlight', green: 'Green highlight', blue: 'Blue highlight', pink: 'Pink highlight' };
 
+// Keep the verse nodes intact when toolbar, font or status state changes.
+// The reader annotates those nodes after the chapter HTML mounts.
+const ChapterText = memo(function ChapterText({ html }: { html: string }) {
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+});
+
 export default function BibleReader({ signedIn, initialVersion = 'AVD', initialChapterId = '', initialVerses = [], returnTo = '/' }: BibleReaderProps) {
   const [version, setVersion] = useState<BibleVersion>(initialVersion);
+  const [search, setSearch] = useState('');
+  const [showSaved, setShowSaved] = useState(false);
+  const [syncing, setSyncing] = useState(signedIn);
+  const [syncError, setSyncError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [books, setBooks] = useState<Book[]>([]);
   const [book, setBook] = useState<Book | null>(null);
   const [chapterId, setChapterId] = useState('');
@@ -43,7 +56,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
   const [fontSize, setFontSize] = useState(19);
   const [showAppearance, setShowAppearance] = useState(false);
   const [testament, setTestament] = useState<'ALL'|'OT'|'NT'>('ALL');
-  const [recents, setRecents] = useState<Array<{bookId:string;chapterId:string;label:string}>>([]);
+  const [recents, setRecents] = useState<Array<{bookId:string;chapterId:string;label:string;version?:BibleVersion}>>([]);
   const [showVersePicker, setShowVersePicker] = useState(false);
   const [restoreVerse, setRestoreVerse] = useState(0);
   const scriptureRef = useRef<HTMLDivElement>(null);
@@ -55,16 +68,19 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
 
   const rememberReading = useCallback((verse: number) => {
     if (!book?.id || !chapterId || !Number.isInteger(verse) || verse < 1) return;
-    localStorage.setItem(BIBLE_READING_MEMORY_KEY, serializeBibleReadingMemory({ version, bookId: book.id, chapterId, verse }));
+    try { localStorage.setItem(BIBLE_READING_MEMORY_KEY, serializeBibleReadingMemory({ version, bookId: book.id, chapterId, verse })); } catch { /* Storage disabled */ }
   }, [book?.id, chapterId, version]);
 
   useEffect(() => { booksRef.current = books; }, [books]);
 
   useEffect(() => {
-    window.history.replaceState({ ...window.history.state, fhmBibleStage: 'bible' }, '');
     const handleHistory = (event: PopStateEvent) => {
       const state = event.state as { fhmBibleStage?: string; bookId?: string; chapterId?: string; verses?: number[] } | null;
       if (!state?.fhmBibleStage) return;
+      setLoading(false);
+      setShowSaved(false);
+      setError('');
+      if (state.chapterId && state.chapterId !== chapterId) setChapter(null);
       const historicalBook = state.bookId ? booksRef.current.find(item => item.id === state.bookId || item.chapters?.some(candidate => candidate.id === state.chapterId)) : null;
       if (state.fhmBibleStage === 'bible') {
         setBook(null); setChapterId(''); setChapter(null); setShowVersePicker(false); clearSelection();
@@ -83,11 +99,11 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     };
     window.addEventListener('popstate', handleHistory);
     return () => window.removeEventListener('popstate', handleHistory);
-  }, []);
+  }, [chapterId]);
 
   const loadAnnotations = useCallback(async () => {
     if (!signedIn) return;
-    const response = await fetch('/api/bible/annotations');
+    const response = await fetch('/api/bible/annotations', { cache: 'no-store' });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not load private Bible notes.');
     setHighlights(data.highlights || []);
@@ -98,9 +114,10 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     let legacy: Record<string, LegacyAnnotation> = {};
     try {
       legacy = JSON.parse(localStorage.getItem(NOTES_KEY) || '{}');
-      setLegacyAnnotations(legacy);
+      if (!signedIn) setLegacyAnnotations(legacy);
       setFontSize(Number(localStorage.getItem(FONT_SIZE_KEY)) || 19);
-      setRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]'));
+      const recent = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]');
+      if (Array.isArray(recent)) setRecents(recent);
       if (!initialChapterId) {
         const savedReading = parseBibleReadingMemory(localStorage.getItem(BIBLE_READING_MEMORY_KEY));
         if (savedReading) {
@@ -113,13 +130,19 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
       try {
         if (signedIn && Object.keys(legacy).length) {
           const entries = Object.entries(legacy).map(([key, value]) => ({ key, color: value.color, note: value.note }));
-          const response = await fetch('/api/bible/annotations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'legacy-import', entries }) });
-          if (!response.ok) throw new Error('Existing device notes could not be synced yet. They remain safely on this device.');
-          localStorage.removeItem(NOTES_KEY);
+          for (let i = 0; i < entries.length; i += 100) {
+            const response = await fetch('/api/bible/annotations', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: 'legacy-import', entries: entries.slice(i, i + 100) }),
+            });
+            if (!response.ok) throw new Error('Device notes are still on this device. Reload to retry syncing.');
+          }
+          if (entries.every(entry => parseDeviceReference(entry.key))) localStorage.removeItem(NOTES_KEY);
           setLegacyAnnotations({});
         }
         await loadAnnotations();
-      } catch (reason) { setSelectionStatus(reason instanceof Error ? reason.message : 'Could not load private Bible notes.'); }
+      } catch { setSyncError('Could not sync your Bible notes and highlights. Reload to try again.'); }
+      finally { setSyncing(false); }
     })();
   }, [initialChapterId, initialVersion, loadAnnotations, signedIn]);
 
@@ -127,6 +150,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     let cancelled = false;
     window.history.replaceState({ ...window.history.state, fhmBibleStage: 'bible' }, '');
     setLoading(true);
+    setBooks([]);
     setError('');
     setChapter(null);
     setBook(null);
@@ -157,10 +181,10 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
       .catch(reason => { if (!cancelled) setError(reason.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [version]);
+  }, [version, retry]);
 
   useEffect(() => {
-    if (!chapterId) return;
+    if (!chapterId || !book) return;
     let cancelled = false;
     setLoading(true);
     setError('');
@@ -170,9 +194,9 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
         if (cancelled) return;
         setChapter(json.data);
         setRecents(previous => {
-          const recent = { bookId: book?.id || '', chapterId, label: json.data.reference };
+          const recent = { version, bookId: book.id, chapterId, label: json.data.reference };
           const next = [recent, ...previous.filter(item => item.chapterId !== chapterId)].slice(0, 6);
-          localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+          try { localStorage.setItem(RECENTS_KEY, JSON.stringify(next)); } catch { /* Storage disabled */ }
           return next;
         });
         window.fumsData = window.fumsData || [];
@@ -182,17 +206,18 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
       .catch(reason => { if (!cancelled) setError(reason.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [book?.id, chapterId, version]);
+  }, [book, chapterId, version]);
 
   useEffect(() => {
-    const verse = restoreVerse || orderedSelection[0];
+    const verse = restoreVerse;
     if (!chapter || showVersePicker || !verse) return;
     const timeout = setTimeout(() => {
-      scriptureRef.current?.querySelector<HTMLElement>(`[data-verse-id$=".${verse}"]`)?.scrollIntoView({ behavior: restoreVerse ? 'auto' : 'smooth', block: 'center' });
-      if (restoreVerse) setRestoreVerse(0);
+      if (verse === 1) window.scrollTo(0, 0);
+      else scriptureRef.current?.querySelector<HTMLElement>(`[data-verse-id$=".${verse}"]`)?.scrollIntoView({ block: 'center' });
+      setRestoreVerse(0);
     }, 80);
     return () => clearTimeout(timeout);
-  }, [chapter, orderedSelection, restoreVerse, showVersePicker]);
+  }, [chapter, restoreVerse, showVersePicker]);
 
   useEffect(() => {
     const root = scriptureRef.current;
@@ -245,18 +270,21 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
   }
 
   function openBook(nextBook: Book) {
+    setShowSaved(false);
+    window.scrollTo(0, 0);
+    setError('');
     setBook(nextBook);
     setChapterId(''); setChapter(null); setShowVersePicker(false); clearSelection();
     window.history.pushState({ ...window.history.state, fhmBibleStage: 'book', bookId: nextBook.id }, '');
   }
 
   function openChapter(nextChapterId: string) {
-    setChapterId(nextChapterId); setShowVersePicker(true); clearSelection();
+    setChapter(null); setChapterId(nextChapterId); setShowVersePicker(true); window.scrollTo(0, 0); clearSelection();
     window.history.pushState({ ...window.history.state, fhmBibleStage: 'chapter', bookId: book?.id, chapterId: nextChapterId, verses: [] }, '');
   }
 
   function openVerse(verse: number) {
-    setSelectedVerses([verse]); setSelectionStatus(`Verse ${verse} selected.`); setShowVersePicker(false);
+    setRestoreVerse(verse); setSelectedVerses([verse]); setSelectionStatus(`Verse ${verse} selected.`); setShowVersePicker(false);
     rememberReading(verse);
     window.history.pushState({ ...window.history.state, fhmBibleStage: 'verse', bookId: book?.id, chapterId, verses: [verse] }, '');
   }
@@ -266,8 +294,9 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
   }
 
   function persistLegacy(next: Record<string, LegacyAnnotation>) {
+    try { localStorage.setItem(NOTES_KEY, JSON.stringify(next)); }
+    catch { throw new Error('Could not save on this device. Check browser storage and try again.'); }
     setLegacyAnnotations(next);
-    localStorage.setItem(NOTES_KEY, JSON.stringify(next));
   }
 
   function verseNumberFromTarget(target: EventTarget | null) {
@@ -277,15 +306,13 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
   }
 
   function toggleVerse(verse: number) {
-    setEditingVerses(null);
+    if (editingVerses || annotationBusy) return;
     setShowHighlightColors(false);
     rememberReading(verse);
-    setSelectedVerses(previous => {
-      const wasSelected = previous.includes(verse);
-      const next = toggleVerseNumber(previous, verse);
-      setSelectionStatus(`Verse ${verse} ${wasSelected ? 'deselected' : 'selected'}. ${next.length} ${next.length === 1 ? 'verse' : 'verses'} selected.`);
-      return next;
-    });
+    const wasSelected = orderedSelection.includes(verse);
+    const next = toggleVerseNumber(orderedSelection, verse);
+    setSelectionStatus(`Verse ${verse} ${wasSelected ? 'deselected' : 'selected'}. ${next.length} ${next.length === 1 ? 'verse' : 'verses'} selected.`);
+    setSelectedVerses(next);
   }
 
   function chooseVerse(event: React.MouseEvent<HTMLElement>) {
@@ -304,7 +331,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
   function changeFontSize(value: number) {
     const next = Math.min(30, Math.max(15, value));
     setFontSize(next);
-    localStorage.setItem(FONT_SIZE_KEY, String(next));
+    try { localStorage.setItem(FONT_SIZE_KEY, String(next)); } catch { setSelectionStatus('Text size changed for this visit only.'); }
   }
 
   function selectedVerseText() {
@@ -327,7 +354,14 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     catch {
       const field = document.createElement('textarea');
       field.value = text; field.style.position = 'fixed'; field.style.opacity = '0';
-      document.body.appendChild(field); field.select(); document.execCommand('copy'); field.remove();
+      document.body.appendChild(field);
+      try {
+        field.select();
+        if (!document.execCommand('copy')) throw new Error();
+      } catch {
+        setSelectionStatus('Could not copy the selection. Check clipboard permissions.');
+        return;
+      } finally { field.remove(); }
     }
     setSelectionStatus(successMessage);
   }
@@ -345,6 +379,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
   async function applyHighlight(color: string) {
     if (!book || !chapter || orderedSelection.length === 0 || annotationBusy) return;
     setAnnotationBusy(true);
+    setSelectionStatus('Saving highlight…');
     try {
       if (signedIn) {
         const response = await fetch('/api/bible/annotations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'highlight', version, bookId: book.id, chapterId, chapterReference: chapter.reference, verses: orderedSelection, color }) });
@@ -355,12 +390,12 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
         const next = { ...legacyAnnotations };
         for (const verse of orderedSelection) {
           const key = localKey([verse]);
-          next[key] = { ...(next[key] || { color: '', note: '' }), color };
+          if (!color && !next[key]?.note) delete next[key];
+          else next[key] = { note: next[key]?.note || '', color };
         }
         persistLegacy(next);
       }
-      setSelectionStatus(color ? `${COLOR_LABELS[color]} applied to ${orderedSelection.length} ${orderedSelection.length === 1 ? 'verse' : 'verses'}.` : 'Highlight removed.');
-      setShowHighlightColors(false);
+      clearSelection(color ? (signedIn ? 'Highlight saved to your account' : 'Highlight saved on this device') : 'Highlight removed');
     } catch (reason) { setSelectionStatus(reason instanceof Error ? reason.message : 'Could not save highlight.'); }
     finally { setAnnotationBusy(false); }
   }
@@ -417,28 +452,71 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
       const verse = Number(element.dataset.verseId?.split('.').pop());
       if (!Number.isInteger(verse) || verse < 1) return;
       const savedColor = highlights.find(item => item.version === version && item.chapterId === chapterId && item.verse === verse)?.color || legacyAnnotations[`${version}:${chapterId}:${verse}`]?.color;
-      if (savedColor) element.classList.add(`verse-highlight-${savedColor}`);
+      if (savedColor && COLORS.includes(savedColor)) element.classList.add(`verse-highlight-${savedColor}`);
       const isSelected = orderedSelection.includes(verse);
       if (isSelected) element.classList.add('verse-selected');
       element.setAttribute('role', 'button');
       element.setAttribute('tabindex', '0');
       element.setAttribute('aria-pressed', String(isSelected));
-      element.setAttribute('aria-label', `Verse ${verse}. ${isSelected ? 'Selected. ' : ''}Tap to ${isSelected ? 'deselect' : 'select'}.`);
+      element.setAttribute('aria-label', `Verse ${verse}. ${element.textContent?.trim() || ''} ${savedColor ? COLOR_LABELS[savedColor] + '. ' : ''} ${isSelected ? 'Selected. ' : ''}Tap to ${isSelected ? 'deselect' : 'select'}.`);
     });
-  }, [chapter, chapterId, highlights, legacyAnnotations, orderedSelection, version]);
+  }, [chapter, chapterId, highlights, legacyAnnotations, orderedSelection, version, showVersePicker]);
+
+  const recentChapters = recents.filter(item => !item.version || item.version === version);
+  const chapters = book?.chapters?.filter(item => item.number !== 'intro') || [];
+  const chapterIndex = chapters.findIndex(item => item.id === chapterId);
+  const filteredBooks = books.filter((item, index) =>
+    (testament === 'ALL' || (testament === 'OT' ? index < 39 : index >= 39)) &&
+    bookSearchKey([item.id, item.name, item.nameLong].join(' ')).includes(bookSearchKey(search))
+  );
+  const saved = signedIn ? highlights.filter(item => item.version === version) :
+    Object.entries(legacyAnnotations).flatMap(([key, entry]) => {
+      const parsed = parseDeviceReference(key);
+      if (!entry.color || parsed?.version !== version) return [];
+      return [{ chapterId: parsed.chapterId, verse: parsed.verses[0], color: entry.color }];
+    }).reverse();
+
+  function readPassage(id: string, verse = 1) {
+    const target = books.find(item => item.chapters?.some(candidate => candidate.id === id));
+    if (!target || annotationBusy) return;
+    if (editingVerses) { requestCloseNote(); return; }
+    if (id === chapterId && chapter) {
+      setShowSaved(false);
+      clearSelection();
+      setRestoreVerse(verse);
+      if (showVersePicker) {
+        setShowVersePicker(false);
+        window.history.pushState({ ...window.history.state, fhmBibleStage: 'verse', verses: [] }, '');
+      }
+      return;
+    }
+    openBook(target);
+    setChapterId(id);
+    setRestoreVerse(verse);
+    const state = { ...window.history.state, bookId: target.id, chapterId: id, verses: [] };
+    window.history.pushState({ ...state, fhmBibleStage: 'chapter' }, '');
+    window.history.pushState({ ...state, fhmBibleStage: 'verse' }, '');
+  }
+
+  useEffect(() => {
+    if (!selectionStatus) return;
+    const timeout = setTimeout(() => setSelectionStatus(''), 3500);
+    return () => clearTimeout(timeout);
+  }, [selectionStatus]);
 
   return <div className="bible-live-page">
     <header className="bible-live-header">
       <Link href={returnTo} onClick={event => { if (editingVerses && noteDraft !== noteInitial) { event.preventDefault(); requestCloseNote(); } }} aria-label={returnTo === '/profile/bible-notes' ? 'Back to Bible Notes' : 'Close Bible'}>×</Link>
       <div><strong>Bible</strong><span>{BIBLE_VERSIONS[version].name}</span></div>
-      <button onClick={() => { if (editingVerses && noteDraft !== noteInitial) { requestCloseNote(); return; } setBook(null); setChapter(null); setChapterId(''); setShowVersePicker(false); clearSelection(); window.history.replaceState({ ...window.history.state, fhmBibleStage: 'bible' }, ''); }}>Books</button>
+      <button onClick={() => { if (editingVerses && noteDraft !== noteInitial) { requestCloseNote(); return; } setLoading(false); if (books.length) setError(''); setShowSaved(false); setSearch(''); setBook(null); setChapter(null); setChapterId(''); setShowVersePicker(false); clearSelection(); window.scrollTo(0, 0); window.history.replaceState({ ...window.history.state, fhmBibleStage: 'bible' }, ''); }}>Books</button>
     </header>
 
     <div className="bible-live-versions" aria-label="Bible translation">
-      {(Object.keys(BIBLE_VERSIONS) as BibleVersion[]).map(item => <button key={item} className={item === version ? 'active' : ''} aria-pressed={item === version} onClick={() => { if (editingVerses && noteDraft !== noteInitial) requestCloseNote(); else setVersion(item); }}>{item}</button>)}
+      {(Object.keys(BIBLE_VERSIONS) as BibleVersion[]).map(item => <button key={item} className={item === version ? 'active' : ''} aria-pressed={item === version} onClick={() => { if (editingVerses && noteDraft !== noteInitial) requestCloseNote(); else { setSearch(''); setVersion(item); } }}>{item}</button>)}
     </div>
 
     <div className="bible-reader-tools">
+      <button aria-expanded={showSaved} onClick={() => { setShowSaved(!showSaved); setShowAppearance(false); }}>Highlights ({saved.length})</button>
       <button onClick={() => setShowAppearance(value => !value)} aria-expanded={showAppearance} aria-controls="bible-font-control">Aa <span>Text size</span></button>
       {showAppearance && <div id="bible-font-control" className="bible-font-control">
         <button type="button" onClick={() => changeFontSize(fontSize - 1)} disabled={fontSize <= 15} aria-label="Decrease scripture text size">A−</button>
@@ -448,26 +526,40 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
       </div>}
     </div>
 
-    <p className="sr-only" aria-live="polite">{selectionStatus}</p>
+    {syncError && <p role="alert">{syncError}</p>}
+    {showSaved && <section className="saved-passages" aria-label="Saved highlights">
+      <h2>Highlights · {version}</h2>
+      {syncing ? <p>Loading highlights…</p> : !saved.length && !syncError ? <p>Tap a verse and choose Highlight to save it here.</p> :
+        saved.map(item => {
+          const [id, number] = item.chapterId.split('.');
+          const label = books.find(candidate => candidate.id === id)?.name || id;
+          return <button key={item.chapterId + ':' + item.verse} onClick={() => readPassage(item.chapterId, item.verse)}>
+            <span className={'color-' + item.color} aria-label={item.color} /><bdi>{label}</bdi> {number}:{item.verse}
+          </button>;
+        })}
+    </section>}
+    {selectionStatus && <p className={selectionStatus.startsWith('Verse ') ? 'sr-only' : 'reading-feedback'} role="status">{selectionStatus}</p>}
     {loading && <div className="bible-live-status" role="status">Loading Scripture…</div>}
-    {error && <div className="bible-live-error" role="alert"><strong>{version} is temporarily unavailable</strong><span>{error === 'API_BIBLE_KEY is not configured' ? 'Choose AVD above to continue reading. The English Bible service still needs its server credential.' : error}</span></div>}
+    {error && <div className="bible-live-error" role="alert"><strong>{version} is temporarily unavailable</strong><span>{error === 'API_BIBLE_KEY is not configured' ? 'Choose AVD above to continue reading. The English Bible service still needs its server credential.' : error}</span><button onClick={() => setRetry(value => value + 1)}>Reload books</button></div>}
 
     {!book && !loading && !error && <section className="bible-live-books">
-      <div className="bible-section-heading"><p className="page-kicker">Choose where to read</p><h1>Books</h1></div>
+      <div className="bible-section-heading"><h1>Books</h1><input type="search" aria-label="Search books" placeholder="Search books" dir="auto" value={search} onChange={event => setSearch(event.target.value)} /></div>
       <div className="bible-testament-tabs" aria-label="Filter Bible books">{(['ALL','OT','NT'] as const).map(item => <button className={testament === item ? 'active' : ''} aria-pressed={testament === item} key={item} onClick={() => setTestament(item)}>{item === 'ALL' ? 'All' : item === 'OT' ? 'Old Testament' : 'New Testament'}</button>)}</div>
-      <div className="bible-book-grid">{books.filter((_, index) => testament === 'ALL' || (testament === 'OT' ? index < 39 : index >= 39)).map(item => <button key={item.id} dir="auto" onClick={() => openBook(item)}>{item.nameLong || item.name}<span aria-hidden="true">›</span></button>)}</div>
-      {recents.length > 0 && <div className="bible-recents"><h2>Recently read</h2>{recents.map(recent => <button key={recent.chapterId} onClick={() => { const recentBook = books.find(item => item.id === recent.bookId); if (!recentBook) return; openBook(recentBook); setChapterId(recent.chapterId); setShowVersePicker(false); window.history.pushState({ ...window.history.state, fhmBibleStage: 'chapter', bookId: recentBook.id, chapterId: recent.chapterId, verses: [] }, ''); window.history.pushState({ ...window.history.state, fhmBibleStage: 'verse', bookId: recentBook.id, chapterId: recent.chapterId, verses: [] }, ''); }}>{recent.label}</button>)}</div>}
+      <div className="bible-book-grid">{filteredBooks.map(item => <button key={item.id} dir="auto" onClick={() => openBook(item)}>{item.nameLong || item.name}<span aria-hidden="true">›</span></button>)}</div>
+      {!filteredBooks.length && <p>No matching books in this section.</p>}
+      {recentChapters.length > 0 && <div className="bible-recents"><h2>Recently read</h2>{recentChapters.map(recent => <button key={recent.chapterId} onClick={() => readPassage(recent.chapterId)}>{recent.label}</button>)}</div>}
     </section>}
 
     {book && !chapterId && <section className="bible-live-picker">
       <button className="bible-inline-back" aria-label="Back to Bible books" onClick={() => window.history.back()}><span aria-hidden="true">‹</span> Books</button>
       <p className="page-kicker">Choose a chapter</p><h1 dir="auto">{book.nameLong || book.name}</h1>
-      <div className="bible-chapter-list">{(book.chapters || []).filter(item => item.number !== 'intro').map(item => <button key={item.id} onClick={() => openChapter(item.id)}><span>Chapter {item.number}</span><span aria-hidden="true">›</span></button>)}</div>
+      <div className="bible-chapter-list">{chapters.map(item => <button key={item.id} onClick={() => openChapter(item.id)}><span aria-label={`Chapter ${item.number}`}>{item.number}</span></button>)}</div>
     </section>}
 
     {chapter && showVersePicker && <section className="bible-live-picker">
       <button className="bible-inline-back" aria-label={`Back to chapters in ${book?.nameLong || book?.name}`} onClick={() => window.history.back()}><span aria-hidden="true">‹</span> Chapters</button>
       <p className="page-kicker">Choose where to begin</p><h1>Select a verse</h1>
+      <button className="read-whole" onClick={() => readPassage(chapterId)}>Read full chapter</button>
       <div className="bible-verse-grid">{Array.from({ length: chapter.verseCount }, (_, index) => index + 1).map(verse => <button key={verse} onClick={() => openVerse(verse)}>{verse}</button>)}</div>
     </section>}
 
@@ -478,14 +570,18 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
         <div className="bible-selection-summary"><span className="bible-selection-check" aria-hidden="true">✓</span><div><strong>{orderedSelection.length} {orderedSelection.length === 1 ? 'verse' : 'verses'}</strong><small><bdi dir="auto">{chapter.reference}</bdi><span dir="ltr">:{selectedRange}</span></small></div></div>
         <div className="bible-selection-actions">
           <button type="button" aria-expanded={showHighlightColors} onClick={() => setShowHighlightColors(value => !value)}>Highlight</button>
-          <button type="button" onClick={openNoteEditor}>Add note</button>
+          <button type="button" disabled={syncing || annotationBusy} onClick={openNoteEditor}>Note</button>
           <button type="button" onClick={() => copySelection()}>Copy</button>
           <button type="button" onClick={shareSelection}>Share</button>
-          <button type="button" className="clear" onClick={() => clearSelection('Selection cancelled.')}>Cancel</button>
+          <button type="button" className="clear" onClick={() => clearSelection('Selection cancelled.')}>Done</button>
         </div>
-        {showHighlightColors && <div className="bible-toolbar-colors" aria-label="Highlight selected verses">{COLORS.map(color => <button type="button" key={color || 'none'} className={`color-${color || 'none'}`} disabled={annotationBusy} onClick={() => void applyHighlight(color)} aria-label={COLOR_LABELS[color]} />)}</div>}
+        {showHighlightColors && <div className="bible-toolbar-colors" aria-label="Highlight selected verses">{COLORS.map(color => <button type="button" key={color || 'none'} className={`color-${color || 'none'}`} disabled={annotationBusy || syncing} onClick={() => void applyHighlight(color)} aria-label={COLOR_LABELS[color]} />)}</div>}
       </div>}
-      <div ref={scriptureRef} className="eb-container bible-scripture" style={{ fontSize: `${fontSize}px` }} dir={version === 'AVD' ? 'rtl' : 'ltr'} aria-label={`${chapter.reference}. Tap verses to select more than one.`} onClick={chooseVerse} onKeyDown={chooseVerseWithKeyboard} dangerouslySetInnerHTML={{ __html: chapter.content }} />
+      <div ref={scriptureRef} className="eb-container bible-scripture" style={{ fontSize: `${fontSize}px` }} dir={version === 'AVD' ? 'rtl' : 'ltr'} aria-label={`${chapter.reference}. Tap verses to select more than one.`} onClick={chooseVerse} onKeyDown={chooseVerseWithKeyboard} lang={version === 'AVD' ? 'ar' : 'en'}><ChapterText html={chapter.content} /></div>
+      <nav className="chapter-nav" aria-label="Chapter navigation">
+        <button disabled={chapterIndex <= 0} onClick={() => readPassage(chapters[chapterIndex - 1].id)}>Previous chapter</button>
+        <button disabled={chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => readPassage(chapters[chapterIndex + 1].id)}>Next chapter</button>
+      </nav>
       <div className="bible-copyright">{chapter.copyright}</div>
       {editingVerses && <aside className="bible-note-sheet" role="dialog" aria-modal="true" aria-labelledby="bible-note-title">
         <strong id="bible-note-title">{chapter.reference}:{formatVerseRanges(editingVerses)}</strong>
