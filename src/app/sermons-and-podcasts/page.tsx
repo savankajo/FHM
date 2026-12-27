@@ -1,3 +1,4 @@
+import './library.css';
 import LiveService from '@/components/home/live-service';
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
@@ -203,7 +204,7 @@ export default async function SermonsAndPodcastsPage() {
     const articles = (await getArticles()).filter(item => canSeeAudience(item.audienceTeamIds, teamIds, isAdmin));
 
     return (
-        <div className="media-page">
+        <div className="media-page library-view">
             {/* Page Header */}
             <div className="page-header">
                 <h1 className="page-title">Media</h1>
