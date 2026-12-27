@@ -1,0 +1,45 @@
+.schedule { --agenda: #914119; }
+:is(.dark,.blue,.forest,.contrast) .schedule { --agenda: #f4ba72; }
+.schedule .page-title { font-size: 30px; font-weight: 600; letter-spacing: 0; }
+.events-page.schedule > .saturday-calendar-actions {
+  grid-column: 1 / -1;
+  border: none;
+  padding: 16px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+.schedule .saturday-calendar-actions p { font-size: .875rem; }
+.schedule .event-card-actions { margin: 8px 0 -8px; gap: 20px; }
+.schedule .event-card-actions a, .agenda-heading button {
+  min-height: 44px;
+  padding: 0;
+  color: var(--agenda);
+  background: none;
+  box-shadow: none;
+  border: 0;
+  font-weight: 500;
+  font-size: .9375rem;
+  cursor: pointer;
+}
+.schedule .month-calendar { background: transparent; border: none; box-shadow: none; margin-bottom: 4px; }
+.schedule .month-calendar-toolbar { border: none; padding: 0 0 8px; }
+.schedule .month-calendar-toolbar button { width: 44px; height: 44px; background: var(--bg-card); border: none; }
+.schedule .month-calendar-weekdays { text-transform: none; font-size: .8125rem; font-weight: 500; padding: 4px 0; }
+.schedule .month-calendar-day, .schedule .month-calendar-blank {
+  color: var(--text-primary);
+  background: transparent;
+  padding: 4px 0;
+  border: 0;
+  min-height: 48px;
+  cursor: pointer;
+}
+.schedule .month-calendar-number { width: 32px; height: 32px; font-size: .9375rem; font-weight: 500; }
+.schedule .today .month-calendar-number { background: transparent; border: 1px solid var(--agenda); color: var(--agenda); }
+.schedule [aria-pressed=true] .month-calendar-number { background: var(--agenda); color: var(--bg-app); }
+.schedule .month-calendar-dots i:not(.team) { background: var(--agenda); }
+.agenda-heading { display: flex; align-items: center; gap: 16px; }
+.agenda-heading h2 { margin-right: auto; font-size: 1.125rem; font-weight: 600; }
+.schedule .events-list { gap: 0; }
+.schedule .calendar-event-card { padding: 16px 0; background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+.schedule .calendar-date-chip { background: var(--bg-card); color: var(--agenda); border-radius: 12px; }
+.schedule .event-scope-badge { background: none; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 0; color: var(--agenda); }
