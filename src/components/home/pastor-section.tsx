@@ -32,7 +32,7 @@ export default function PastorSection({ pastors }: { pastors: readonly Pastor[] 
   return (
     <section className="pastor-section" aria-labelledby="pastor-section-title">
       <div className="section-header pastor-section-header">
-        <div><span className="pastor-section-kicker">Our church family</span><h2 id="pastor-section-title" className="section-title">Meet Our Pastors</h2></div>
+        <h2 id="pastor-section-title" className="section-title">Meet our pastors</h2>
       </div>
       <div className="pastor-grid">
         {pastors.map(pastor => (
