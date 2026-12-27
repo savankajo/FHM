@@ -1,3 +1,4 @@
+import LiveService from '@/components/home/live-service';
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
@@ -44,33 +45,6 @@ function PlayIcon() {
             <polygon points="5,3 19,12 5,21" />
         </svg>
     );
-}
-
-// ── Live Banner ───────────────────────────────────────────────
-async function LiveBanner() {
-    try {
-        const liveLink = await prisma.liveLink.findFirst({
-            where: { expiresAt: { gt: new Date() } },
-            orderBy: { createdAt: 'desc' }
-        });
-        if (!liveLink) return null;
-        return (
-            <div className="live-banner">
-                <div className="live-banner-left">
-                    <span className="live-pulse-dot" />
-                    <div className="live-banner-text">
-                        <h3>We are Live!</h3>
-                        <p>Join our live service happening now</p>
-                    </div>
-                </div>
-                <a href={liveLink.url} target="_blank" rel="noopener noreferrer" className="live-banner-btn">
-                    Watch ↗
-                </a>
-            </div>
-        );
-    } catch {
-        return null;
-    }
 }
 
 // ── Sermon Card ───────────────────────────────────────────────
@@ -239,7 +213,7 @@ export default async function SermonsAndPodcastsPage() {
             </div>
 
             {/* Live Banner */}
-            <LiveBanner />
+            <LiveService media />
 
             {/* Tab-based content */}
             <MediaPageClient

@@ -10,14 +10,14 @@ export async function createLiveLink(formData: FormData) {
     const session = await getSession();
     if (!await canManage(session?.userId, session?.role, 'live', 'add')) return { error: 'Unauthorized' };
 
-    const url = formData.get('url') as string;
-    const expiryHours = parseInt(formData.get('expiryHours') as string);
+    const url = String(formData.get('url') ?? '').trim();
+    const expiryHours = Number(formData.get('expiryHours'));
 
-    if (!url) return { error: 'URL is required' };
-    if (!expiryHours || expiryHours <= 0) return { error: 'Valid expiry hours required' };
-
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + expiryHours);
+    if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return { error: 'Enter a valid live stream URL' };
+    const expiresAt = new Date(Date.now() + expiryHours * 3_600_000);
+    if (!Number.isInteger(expiryHours) || expiryHours <= 0 || !Number.isFinite(expiresAt.getTime())) {
+        return { error: 'Enter a positive whole number of hours' };
+    }
 
     try {
         // Optional: clear old active links

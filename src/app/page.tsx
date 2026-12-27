@@ -1,3 +1,4 @@
+import LiveService from '@/components/home/live-service';
 import { Suspense } from 'react';
 import skeleton from '../../ios/App/App/Assets.xcassets/HomeSkeleton.imageset/HomeSkeleton.svg';
 import Link from 'next/link';
@@ -38,16 +39,12 @@ export default function HomePage() {
 async function HomeContent() {
   const session = await getSession();
   const isAdmin = session?.role === 'ADMIN';
-  const [permissionResult, teams, liveLink, nextEvent, sermonCandidates, podcastCandidates, pastorProfiles] = await Promise.all([
+  const [permissionResult, teams, nextEvent, sermonCandidates, podcastCandidates, pastorProfiles] = await Promise.all([
     getUserPermissions(session?.userId, session?.role),
     session ? prisma.team.findMany({
       where: { members: { some: { id: session.userId } } },
       select: { id: true }
     }) : Promise.resolve([]),
-    prisma.liveLink.findFirst({
-      where: { expiresAt: { gt: new Date() } },
-      orderBy: { createdAt: 'desc' }
-    }),
     prisma.event.findFirst({
       where: {
         startTime: { gte: new Date() },
@@ -152,34 +149,7 @@ async function HomeContent() {
       <PastorSection pastors={pastors} />
 
       {/* ── Hero Card (Live Service) ─────────────────────── */}
-      <div className="hero-card-wrap">
-        <div className="hero-card">
-          <div className="hero-card-bg" />
-          <div className="hero-card-overlay" />
-          <div className="hero-card-content">
-            <div className="hero-card-text">
-              <div className="hero-live-badge">
-                <span className="hero-live-dot" />
-                Live Service
-              </div>
-              <div className="hero-card-title">Join us online</div>
-              <div className="hero-card-subtitle">Saturday 1:00 PM</div>
-            </div>
-
-            <a
-                href={liveLink?.url || '/support'}
-                target={liveLink ? '_blank' : undefined}
-                rel={liveLink ? 'noopener noreferrer' : undefined}
-                className="hero-join-btn"
-              >
-                Join Now
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M7 17L17 7M17 7H7M17 7v10" />
-                </svg>
-            </a>
-          </div>
-        </div>
-      </div>
+      <LiveService />
 
       {/* ── Quick Actions ────────────────────────────────── */}
       <div className="quick-actions-grid">
