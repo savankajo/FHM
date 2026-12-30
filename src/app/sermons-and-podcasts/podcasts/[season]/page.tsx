@@ -1,3 +1,4 @@
+import LazyArtwork from '@/components/media/lazy-artwork';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
@@ -66,8 +67,9 @@ export default async function PodcastSeasonPage({ params, searchParams }: { para
                         <Link key={podcast.id} href={`/podcasts/${podcast.id}`} className="media-list-card">
                             <div
                                 className="media-list-thumb"
-                                style={podcast.thumbnailUrl ? { backgroundImage: `url(${podcast.thumbnailUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : { background: 'linear-gradient(135deg, #2b183f, #8a4a21)' }}
-                            />
+                                style={podcast.thumbnailUrl ? undefined : { background: 'linear-gradient(135deg, #2b183f, #8a4a21)' }}>
+                                {podcast.thumbnailUrl && <LazyArtwork src={podcast.thumbnailUrl} />}
+                            </div>
                             <div className="media-list-info">
                                 <div className="media-list-title media-list-title-wrap" dir="auto">{podcast.title}</div>
                                 <div className="media-list-meta">{new Date(podcast.publishedAt).toLocaleDateString()}</div>

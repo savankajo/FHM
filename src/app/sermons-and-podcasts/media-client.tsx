@@ -1,5 +1,6 @@
 'use client';
 
+import LazyArtwork from '@/components/media/lazy-artwork';
 import SectionTabs from '@/components/ui/section-tabs';
 import { useMemo, useState, useRef, useLayoutEffect } from 'react';
 import Link from 'next/link';
@@ -107,12 +108,9 @@ function EpisodeCard({ item, type }: { item: Sermon | PodcastEpisode; type: 'ser
 
     return (
         <Link href={href} className="media-list-card">
-            <div
-                className="media-list-thumb"
-                style={thumb
-                    ? { backgroundImage: `url(${thumb})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-                    : undefined}
-            >{!thumb && <RecordingIcon podcast={type === 'podcast'} />}</div>
+            <div className="media-list-thumb">
+                {thumb ? <LazyArtwork src={thumb} /> : <RecordingIcon podcast={type === 'podcast'} />}
+            </div>
             <div className="media-list-info">
                 <div className="media-list-title" dir="auto">{item.title}</div>
                 <div className="media-list-meta">
@@ -131,7 +129,8 @@ function ArticleCard({ article, featured = false, language = 'en' }: { article: 
     const date = new Date(article.publishedAt);
     const content = <>
             {article.imageUrl && <div className="article-card-media" role="img"
-                aria-label={article.title} style={{ backgroundImage: `url(${article.imageUrl})` }}>
+                aria-label={article.title}>
+                <LazyArtwork src={article.imageUrl} behindOverlay />
                 <span className="article-type-badge">{accessLabel}</span>
             </div>}
             <div className="article-card-content">

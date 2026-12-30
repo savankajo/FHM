@@ -1,3 +1,4 @@
+import LazyArtwork from '@/components/media/lazy-artwork';
 import LiveService from '@/components/home/live-service';
 import { Suspense } from 'react';
 import skeleton from '../../ios/App/App/Assets.xcassets/HomeSkeleton.imageset/HomeSkeleton.svg';
@@ -272,16 +273,13 @@ async function HomeContent() {
               <Link href={item.url} key={i} className="recent-card">
                 <div
                   className="recent-card-thumb"
-                  style={item.thumbnailUrl ? {
-                    backgroundImage: `url(${item.thumbnailUrl})`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center'
-                  } : {
+                  style={item.thumbnailUrl ? undefined : {
                     background: item.type === 'sermon'
                       ? 'linear-gradient(135deg, #3a1a08, #C7511F)'
                       : 'linear-gradient(135deg, #1a0830, #7c3aed)'
                   }}
                 >
+                  {item.thumbnailUrl && <LazyArtwork src={item.thumbnailUrl} />}
                   {!item.thumbnailUrl && (
                     <span className="recent-card-thumb-icon">
                       {item.type === 'sermon' ? '🎥' : '🎧'}
