@@ -58,3 +58,13 @@ export function mergeChatMessages<T extends { id: string; createdAt: string | Da
         (left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime(),
     );
 }
+
+// If a poll moves the first live row forward, keep the displaced rows in
+// scrollback. The current page remains authoritative for edits and removals.
+export function reconcileHistory<T extends { id: string }>(older: T[], previous: T[], latest: T[]): T[] {
+    if (!latest.length) return older.length ? [] : older;
+    const overlap = previous.findIndex(item => item.id === latest[0].id);
+    if (overlap > 0) return older.concat(previous.slice(0, overlap));
+    const movedBack = older.findIndex(item => item.id === latest[0].id);
+    return movedBack < 0 ? older : older.slice(0, movedBack);
+}

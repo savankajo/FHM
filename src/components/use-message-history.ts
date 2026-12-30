@@ -1,5 +1,6 @@
 'use client';
 
+import { reconcileHistory } from '@/lib/chat-message';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 type Row = { id: string; createdAt: string };
@@ -12,6 +13,7 @@ export function useMessageHistory<T extends Row>(url: string, latest: T[], hasOl
     const request = useRef<AbortController | null>(null);
     const anchor = useRef<number | null>(null);
     const atBottom = useRef(true);
+    const previous = useRef(latest);
     const shown = older.length ? [...older, ...latest] : latest;
 
     function resetHistory() {
@@ -32,13 +34,20 @@ export function useMessageHistory<T extends Row>(url: string, latest: T[], hasOl
     }, [url]);
 
     useLayoutEffect(() => {
+        const last = previous.current;
+        previous.current = latest;
+        if (last !== latest && !atBottom.current && hasOlder) {
+            setOlder(history => reconcileHistory(history, last, latest));
+        } else if (!hasOlder && older.length) {
+            resetHistory();
+        }
         const node = area.current;
         if (!node) return;
         if (anchor.current !== null) {
             node.scrollTop = node.scrollHeight - anchor.current;
             anchor.current = null;
         } else if (atBottom.current) node.scrollTop = node.scrollHeight;
-    }, [older, latest]);
+    }, [older, latest, hasOlder]);
 
     async function onScroll() {
         const node = area.current;

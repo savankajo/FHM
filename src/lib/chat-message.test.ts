@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeChatMessages, parseChatPayload, resolveChatInput, serializeChatPayload } from './chat-message.ts';
+import { reconcileHistory, mergeChatMessages, parseChatPayload, resolveChatInput, serializeChatPayload } from './chat-message.ts';
 
 test('accepts non-empty text and recognizes legacy voice payloads for preserved evidence', () => {
     assert.deepEqual(resolveChatInput({ text: '  Hello team  ' }), { kind: 'text', text: 'Hello team' });
@@ -24,4 +24,12 @@ test('merges optimistic and refreshed messages without duplicate ids', () => {
     const second = { id: '2', createdAt: '2026-09-02T01:01:00.000Z', text: 'second' };
     const refreshed = { ...first, text: 'published' };
     assert.deepEqual(mergeChatMessages([first], [second, refreshed]), [refreshed, second]);
+});
+
+test('scrollback stays contiguous as arrivals move the latest page', () => {
+    const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id }));
+    assert.deepEqual(reconcileHistory([a], [b, c, d], [c, d, e]), [a, b]);
+    assert.deepEqual(reconcileHistory([a, b], [c, d, e], [b, c, e]), [a]);
+    assert.deepEqual(reconcileHistory([a], [b, c, d], [b, d, e]), [a]);
+    assert.deepEqual(reconcileHistory([a], [b], []), []);
 });
