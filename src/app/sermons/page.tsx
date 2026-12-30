@@ -19,6 +19,7 @@ export default async function SermonsPage({
     const teams = session ? await prisma.team.findMany({ where: { members: { some: { id: session.userId } } }, select: { id: true } }) : [];
 
     const sermons = (await prisma.sermon.findMany({
+            select: { id: true, title: true, audienceTeamIds: true },
         where: query
             ? {
                 OR: [

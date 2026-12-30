@@ -29,6 +29,7 @@ export default async function SearchPage({
     const [teams, sermons, podcasts, articles] = await Promise.all([
         session ? prisma.team.findMany({ where: { members: { some: { id: session.userId } } }, select: { id: true } }) : [],
         prisma.sermon.findMany({
+            select: { id: true, title: true, audienceTeamIds: true, speaker: true, date: true },
             where: {
                 OR: [
                     { title: { contains: query, mode: 'insensitive' } },
@@ -38,6 +39,7 @@ export default async function SearchPage({
             take: 10
         }),
         prisma.podcastEpisode.findMany({
+            select: { id: true, title: true, audienceTeamIds: true, publishedAt: true },
             where: {
                 OR: [
                     { title: { contains: query, mode: 'insensitive' } },
@@ -47,6 +49,7 @@ export default async function SearchPage({
             take: 10
         }),
         prisma.article.findMany({
+            select: { id: true, title: true, audienceTeamIds: true, publishedAt: true, author: true },
             where: {
                 OR: [
                     { title: { contains: query, mode: 'insensitive' } },

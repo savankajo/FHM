@@ -18,6 +18,7 @@ export default async function PodcastsPage({
     const teams = session ? await prisma.team.findMany({ where: { members: { some: { id: session.userId } } }, select: { id: true } }) : [];
 
     const podcasts = (await prisma.podcastEpisode.findMany({
+            select: { id: true, title: true, audienceTeamIds: true, publishedAt: true },
         where: query
             ? {
                 OR: [

@@ -21,7 +21,8 @@ export default async function PodcastSeasonPage({ params, searchParams }: { para
     const isAdmin = session?.role === 'ADMIN';
     const teams = session ? await prisma.team.findMany({ where: { members: { some: { id: session.userId } } }, select: { id: true } }) : [];
     const teamIds = teams.map(team => team.id);
-    const allSeasonPodcasts = (await prisma.podcastEpisode.findMany({ orderBy: { publishedAt: 'desc' }, take: 300 }))
+    const allSeasonPodcasts = (await prisma.podcastEpisode.findMany({
+            select: { id: true, title: true, audienceTeamIds: true, publishedAt: true, thumbnailUrl: true, description: true }, orderBy: { publishedAt: 'desc' }, take: 300 }))
         .filter(item => canSeeAudience(item.audienceTeamIds, teamIds, isAdmin))
         .filter(item => getPodcastSeason(item.description) === season);
     const podcasts = allSeasonPodcasts.filter(item => item.title.toLowerCase().includes(query));

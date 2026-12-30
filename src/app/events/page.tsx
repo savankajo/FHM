@@ -17,7 +17,7 @@ export default async function CalendarPage() {
         ...(session ? [{ teams: { some: { members: { some: { id: session.userId } } } } }, { invitations: { some: { userId: session.userId } } }] : [])
       ]
     },
-    include: { teams: { select: { id: true, name: true } } },
+    select: { id: true, title: true, startTime: true, location: true, locations: true, visibility: true, teamScope: true },
     orderBy: [{ startTime: 'asc' }, { createdAt: 'desc' }]
   });
 
