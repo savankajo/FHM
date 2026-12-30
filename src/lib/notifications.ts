@@ -37,38 +37,30 @@ function preferenceEnabled(user: Recipient, preference: NotificationPreference) 
   return preferences[preference] !== false;
 }
 
-async function deliverToUser(user: Recipient, input: NotificationInput) {
-  const dedupeKey = `${input.dedupePrefix}:${user.id}`;
-  let notification: { id: string };
-
-  try {
-    notification = await prisma.notification.create({
-      data: {
+async function notifyRecipients(recipients: Recipient[], preference: NotificationPreference, input: NotificationInput) {
+  const enabled = recipients.filter(user => preferenceEnabled(user, preference));
+  const users = new Map(enabled.map(user => [user.id, user]));
+  const created: Array<{ user: Recipient; notification: { id: string } }> = [];
+  // RETURNING excludes already-delivered dedupe keys. Never push those twice.
+  const batchSize = 250;
+  for (let index = 0; index < enabled.length; index += batchSize) {
+    const rows = await prisma.notification.createManyAndReturn({
+      data: enabled.slice(index, index + batchSize).map(user => ({
         userId: user.id,
         eventId: input.eventId,
         type: input.type,
         title: input.title,
         body: input.body,
         href: input.href,
-        dedupeKey,
-      },
-      select: { id: true },
+        dedupeKey: `${input.dedupePrefix}:${user.id}`,
+      })),
+      skipDuplicates: true,
+      select: { id: true, userId: true },
     });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return;
-    throw error;
-  }
-
-  return { user, notification };
-}
-
-async function notifyRecipients(recipients: Recipient[], preference: NotificationPreference, input: NotificationInput) {
-  const enabled = recipients.filter(user => preferenceEnabled(user, preference));
-  const batchSize = 25;
-  const created: Array<{ user: Recipient; notification: { id: string } }> = [];
-  for (let index = 0; index < enabled.length; index += batchSize) {
-    const batch = await Promise.all(enabled.slice(index, index + batchSize).map(user => deliverToUser(user, input)));
-    created.push(...batch.filter((item): item is { user: Recipient; notification: { id: string } } => Boolean(item)));
+    for (const notification of rows) {
+      const user = users.get(notification.userId);
+      if (user) created.push({ user, notification });
+    }
   }
 
   const tokens = Array.from(new Set(created.flatMap(item => item.user.pushDevices.map(device => device.token))));
