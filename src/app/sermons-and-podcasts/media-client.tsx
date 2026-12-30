@@ -4,12 +4,17 @@ import SectionTabs from '@/components/ui/section-tabs';
 import { useMemo, useState, useRef, useLayoutEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Article, PodcastEpisode, Sermon } from '@prisma/client';
-import { getPodcastSeason, getSermonCollection } from '@/lib/media-metadata';
+import type * as DB from '@prisma/client';
+import type { PodcastSeason, SermonCollection } from '@/lib/media-metadata';
 import { PUBLISHED_ARABIC_ARTICLES, type PublishedArabicArticle } from '@/data/published-arabic-articles';
 
 type Tab = 'sermons' | 'podcasts' | 'articles';
 type ArticleLanguage = 'en' | 'ar';
+
+type BaseFields = 'id' | 'title' | 'audienceTeamIds';
+type Sermon = Pick<DB.Sermon, BaseFields | 'date' | 'speaker' | 'thumbnailUrl'> & { collection: SermonCollection };
+type PodcastEpisode = Pick<DB.PodcastEpisode, BaseFields | 'publishedAt' | 'thumbnailUrl'> & { season: PodcastSeason };
+type Article = Pick<DB.Article, BaseFields | 'publishedAt' | 'author' | 'summary' | 'imageUrl'>;
 
 interface Props {
     sermons: Sermon[];
@@ -184,11 +189,11 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
     const [articleSearch, setArticleSearch] = useState('');
     const [articleLanguage, setArticleLanguage] = useState<ArticleLanguage>('en');
 
-    const saturdaySermons = useMemo(() => sermons.filter(sermon => getSermonCollection(sermon.notes) === 'saturday'), [sermons]);
-    const tuesdayMeetings = useMemo(() => sermons.filter(sermon => getSermonCollection(sermon.notes) === 'tuesday'), [sermons]);
-    const thursdayMeetings = useMemo(() => sermons.filter(sermon => getSermonCollection(sermon.notes) === 'thursday'), [sermons]);
-    const seasonOnePodcasts = useMemo(() => podcasts.filter(podcast => getPodcastSeason(podcast.description) === 'season-1'), [podcasts]);
-    const seasonTwoPodcasts = useMemo(() => podcasts.filter(podcast => getPodcastSeason(podcast.description) === 'season-2'), [podcasts]);
+    const saturdaySermons = useMemo(() => sermons.filter(sermon => sermon.collection === 'saturday'), [sermons]);
+    const tuesdayMeetings = useMemo(() => sermons.filter(sermon => sermon.collection === 'tuesday'), [sermons]);
+    const thursdayMeetings = useMemo(() => sermons.filter(sermon => sermon.collection === 'thursday'), [sermons]);
+    const seasonOnePodcasts = useMemo(() => podcasts.filter(podcast => podcast.season === 'season-1'), [podcasts]);
+    const seasonTwoPodcasts = useMemo(() => podcasts.filter(podcast => podcast.season === 'season-2'), [podcasts]);
     const sermonQuery = searchKey(sermonSearch);
     const podcastQuery = searchKey(podcastSearch);
     const latestSermons = sermonQuery
