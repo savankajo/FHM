@@ -32,21 +32,28 @@ export default function CalendarView({ events }: { events: AppCalendarEvent[] })
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     return [...Array(firstDay).fill(null), ...Array.from({ length: days }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1, 12))];
   }, [month]);
-  const eventMap = useMemo(() => {
+  const byDate = useMemo(() => {
     const map = new Map<string, AppCalendarEvent[]>();
     for (const event of events) {
       const start = churchDate(new Date(event.startTime));
       const key = keyFor(start);
-      map.set(key, [...(map.get(key) || []), event]);
+      const existing = map.get(key);
+      if (existing) existing.push(event);
+      else map.set(key, [event]);
     }
+    return map;
+  }, [events]);
+  const eventMap = useMemo(() => {
+    const map = new Map<string, AppCalendarEvent[]>();
     for (const date of cells) {
+      if (date) map.set(keyFor(date), byDate.get(keyFor(date)) || []);
       if (date?.getDay() === 6) {
         const key = keyFor(date);
         map.set(key, [{ id: 'saturday', title: 'Saturday Meeting', startTime: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 13).toISOString(), location: '10167 148 Street, Surrey, BC', scope: 'PUBLIC' }, ...(map.get(key) || [])]);
       }
     }
     return map;
-  }, [cells, events]);
+  }, [cells, byDate]);
   const visibleEvents = (selected ? [selected] : cells).flatMap(date => date ? eventMap.get(keyFor(date)) || [] : []).sort((a, b) => {
     const left = displayTime(a);
     const right = displayTime(b);
