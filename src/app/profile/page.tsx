@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { logout } from '@/app/actions/auth';
 import './account.css';
-import { getUserPermissions } from '@/lib/permissions';
+import { permissionSummary } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,16 +20,12 @@ export default async function ProfilePage() {
     const session = await getSession();
     if (!session) redirect('/login');
 
-    const [user, { canOpenAdmin }] = await Promise.all([
-        prisma.user.findUnique({
+    const user = await prisma.user.findUnique({
         where: { id: session.userId },
-        select: { name: true, email: true }
-        }),
-        getUserPermissions(session.userId, session.role),
-    ]);
-
+        select: { name: true, email: true, permissions: true },
+    });
     if (!user) redirect('/login');
-
+    const canOpenAdmin = session.role === 'ADMIN' || permissionSummary(user.permissions).canOpenAdmin;
 
     const initials = (user.name.trim() || user.email).split(/\s+/).slice(0, 2)
         .map(word => Array.from(word)[0]).join('').toUpperCase();

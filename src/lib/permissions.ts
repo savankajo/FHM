@@ -30,7 +30,11 @@ export async function getUserPermissions(userId: string | undefined, role: strin
     if (!userId) return { canOpenAdmin: false, permissions: {} as UserPermissions };
     if (role === 'ADMIN') return { canOpenAdmin: true, permissions: {} as UserPermissions };
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { permissions: true } });
-    const permissions = user?.permissions && typeof user.permissions === 'object' ? user.permissions as UserPermissions : {};
+    return permissionSummary(user?.permissions);
+}
+
+export function permissionSummary(value: unknown) {
+    const permissions = value && typeof value === 'object' ? value as UserPermissions : {};
     const canOpenAdmin = Object.values(permissions).some(actions => Array.isArray(actions) && actions.length > 0);
     return { canOpenAdmin, permissions };
 }
