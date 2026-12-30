@@ -1,6 +1,7 @@
 'use client';
 
 import './inbox.css';
+import SectionTabs from '@/components/ui/section-tabs';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -19,7 +20,9 @@ export default function MessagesHub({ contacts, teams, incoming: initialIncoming
   const [outgoing, setOutgoing] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [query, setQuery] = useState('');
+  const [queries, setQueries] = useState({ direct: '', teams: '', people: '' });
+  const scope = directoryOpen ? 'people' : tab;
+  const query = queries[scope];
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -72,7 +75,7 @@ export default function MessagesHub({ contacts, teams, incoming: initialIncoming
   const searching = query.trim().length > 0;
 
   function showDirectory(open: boolean) {
-    setQuery('');
+    setQueries(current => ({ ...current, people: '' }));
     setDirectoryOpen(open);
   }
 
@@ -93,18 +96,19 @@ export default function MessagesHub({ contacts, teams, incoming: initialIncoming
       </button>
     </header>
 
-    {!directoryOpen && <div className="inbox-switch" role="group" aria-label="Message categories">
-      {(['direct', 'teams'] as const).map(value => <button key={value} type="button"
-        aria-pressed={tab === value} onClick={() => { setTab(value); setQuery(''); }}>
-        {value === 'direct' ? 'Direct' : 'Teams'}
-      </button>)}
+    {!directoryOpen && <div className="inbox-switch">
+      <SectionTabs prefix="inbox" label="Message categories" tabs={['direct', 'teams'] as const}
+        active={tab} onSelect={setTab} />
     </div>}
 
     <label className="inbox-search">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
         <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
       </svg>
-      <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+      <input type="search" value={query} onChange={event => {
+        const value = event.target.value;
+        setQueries(current => ({ ...current, [scope]: value }));
+      }}
         aria-label="Search by name" placeholder={directoryOpen ? 'Search people' : tab === 'direct' ? 'Search friends' : 'Search teams'} />
     </label>
 
@@ -137,7 +141,7 @@ export default function MessagesHub({ contacts, teams, incoming: initialIncoming
           </Link>)}
         </section>}
       </>}
-    </section> : tab === 'direct' ? <section aria-label="Direct messages">
+    </section> : tab === 'direct' ? <section id="inbox-panel-direct" role="tabpanel" aria-labelledby="inbox-tab-direct">
       {direct.map(contact => <Link className="inbox-row" href={`/messages/direct/${contact.id}`} key={contact.id}>
         {avatar(contact.name)}
         <span className="inbox-copy">
@@ -153,7 +157,7 @@ export default function MessagesHub({ contacts, teams, incoming: initialIncoming
         <p>Once someone accepts your friend request, you can message them here.</p>
         <button type="button" onClick={() => showDirectory(true)}>Add a friend</button>
       </div>}
-    </section> : <section className="inbox-teams" aria-label="Team messages">
+    </section> : <section className="inbox-teams" id="inbox-panel-teams" role="tabpanel" aria-labelledby="inbox-tab-teams">
       {groups.map(team => <Link className="inbox-row" href={`/messages/team/${team.id}`} key={team.id}>
         {avatar(team.name)}
         <span className="inbox-copy">

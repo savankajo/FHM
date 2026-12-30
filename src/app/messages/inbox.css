@@ -37,19 +37,7 @@
   font-size: .8125rem;
   text-align: center;
 }
-.inbox-switch {
-  margin-top: 12px;
-  display: flex;
-  gap: 28px;
-  border-bottom: 1px solid var(--border);
-}
-.inbox-switch button {
-  color: var(--text-secondary);
-  border-bottom: 2px solid transparent;
-  font-size: 1rem;
-  padding-inline: 4px;
-}
-.inbox-switch button[aria-pressed=true] { border-color: var(--inbox-accent); color: var(--text-primary); }
+.inbox-switch { margin-top: 12px; --tab-accent: var(--inbox-accent); }
 .inbox-search {
   margin: 20px 0 8px;
   padding-inline: 12px;

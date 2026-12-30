@@ -1,0 +1,45 @@
+.section-tabs {
+  position: relative;
+  display: flex;
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+}
+.section-tabs button[role=tab] {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 500;
+  font-size: clamp(.875rem, 4vw, 1rem);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.section-tabs button[aria-selected=true] { color: var(--text-primary); }
+.section-tabs button:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: -4px; border-radius: 8px; }
+.section-indicator {
+  position: absolute;
+  inset: auto auto -1px 0;
+  height: 3px;
+  pointer-events: none;
+}
+.section-indicator::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 64%;
+  max-width: 96px;
+  margin: auto;
+  border-radius: 3px;
+  background: var(--tab-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .section-indicator { transition: transform 180ms cubic-bezier(.2,.7,.2,1); }
+  .section-tabs button span { transition: transform 120ms ease-out; }
+  .section-tabs button:active span { transform: scale(.96); }
+}

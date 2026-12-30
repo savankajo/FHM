@@ -1,24 +1,12 @@
 .library-view { --library-accent: #914119; }
 :is(.dark,.blue,.forest,.contrast) .library-view { --library-accent: #f4ba72; }
 .library-view .page-title { font-size: 30px; font-weight: 600; letter-spacing: 0; }
+.media-section-start { scroll-margin-top: env(safe-area-inset-top, 0px); }
 .library-view .media-tab-bar {
+  --tab-accent: var(--library-accent);
   padding-bottom: 0;
   margin-bottom: 24px;
-  gap: 16px;
-  border-bottom: 1px solid var(--border);
 }
-.library-view .tab-btn {
-  min-height: 44px;
-  padding: 4px;
-  background: none;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  box-shadow: none;
-  font-size: .9375rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-.library-view .tab-btn.active { color: var(--text-primary); border-color: var(--library-accent); }
 .library-view .media-section-title { font-size: 1.125rem; font-weight: 600; margin-bottom: 12px; }
 .library-view .media-list { gap: 0 20px; }
 .library-view .media-list-card {
@@ -71,3 +59,5 @@
 .library-view .article-card-rtl .article-card-meta time { direction: ltr; }
 .library-view .media-access-badge { background: transparent; color: var(--text-secondary); font-size: .8125rem; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .library-view .article-card-content:only-child { grid-column: 1 / -1; }
+/* Only the tabs pin to the top so the title cannot cover them while scrolling. */
+.library-view > .page-header { position: static; }

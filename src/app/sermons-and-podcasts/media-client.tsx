@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import SectionTabs from '@/components/ui/section-tabs';
+import { useMemo, useState, useRef, useLayoutEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Article, PodcastEpisode, Sermon } from '@prisma/client';
@@ -159,7 +160,21 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
     const searchParams = useSearchParams();
     const requestedTab = searchParams.get('tab');
     const activeTab: Tab = requestedTab === 'articles' || requestedTab === 'podcasts' ? requestedTab : 'sermons';
+    const sectionStart = useRef<HTMLDivElement>(null);
+    const restoreTabBar = useRef(false);
+    useLayoutEffect(() => {
+        // Anchor after React replaces the list, including when the new panel is shorter.
+        if (restoreTabBar.current) sectionStart.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        restoreTabBar.current = false;
+    }, [activeTab]);
+
     function selectTab(tab: Tab) {
+        const start = sectionStart.current;
+        if (activeTab === tab) {
+            if (start && start.getBoundingClientRect().top < 0) start.scrollIntoView({ block: 'start', behavior: 'instant' });
+            return;
+        }
+        restoreTabBar.current = !!start && start.getBoundingClientRect().top < 0;
         const url = new URL(window.location.href);
         url.searchParams.set('tab', tab);
         window.history.replaceState(null, '', url);
@@ -191,20 +206,10 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
 
     return (
         <>
-            <div className="tab-bar media-tab-bar" role="tablist" aria-label="Media categories">
-                {(['sermons', 'podcasts', 'articles'] as Tab[]).map(tab => (
-                    <button
-                        key={tab}
-                        id={`media-tab-${tab}`}
-                        className={`tab-btn${activeTab === tab ? ' active' : ''}`}
-                        onClick={() => selectTab(tab)}
-                        role="tab"
-                        aria-selected={activeTab === tab}
-                        aria-controls={`media-panel-${tab}`}
-                    >
-                        {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                    </button>
-                ))}
+            <div ref={sectionStart} className="media-section-start" />
+            <div className="tab-bar media-tab-bar">
+                <SectionTabs prefix="media" label="Media categories" tabs={['sermons', 'podcasts', 'articles'] as const}
+                    active={activeTab} onSelect={selectTab} />
             </div>
 
             {activeTab === 'sermons' && (
