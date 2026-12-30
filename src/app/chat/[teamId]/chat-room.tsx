@@ -1,5 +1,6 @@
 'use client';
 
+import { useRoomPoll } from '@/components/use-room-poll';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { REPORT_REASONS } from '@/lib/safety-constants';
 import { ChatPoll, mergeChatMessages, parseChatPayload } from '@/lib/chat-message';
@@ -35,26 +36,24 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
     const payloadSendLockRef = useRef(false);
     const directionFor = (text: string) => /[\u0600-\u06ff]/.test(text) ? 'rtl' : 'ltr';
 
-    const fetchMessages = useCallback(async (showError = false) => {
+    const read = useCallback(async (signal: AbortSignal, showError: boolean) => {
         try {
-            const res = await fetch(`/api/chat/${teamId}`);
+            const res = await fetch(`/api/chat/${teamId}`, { signal });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not load team messages.');
+            if (signal.aborted) return;
             setMessages(data.messages);
             setLoadError('');
         } catch (error) {
+            if (signal.aborted) return;
             console.error(error);
             if (showError) setLoadError(error instanceof Error ? error.message : 'Could not load team messages.');
         } finally {
-            setLoading(false);
+            if (!signal.aborted) setLoading(false);
         }
     }, [teamId]);
 
-    useEffect(() => {
-        void fetchMessages(true);
-        const interval = setInterval(() => void fetchMessages(false), 3000);
-        return () => clearInterval(interval);
-    }, [fetchMessages]);
+    const { refresh: fetchMessages, cancel } = useRoomPoll(read, 3000);
 
     useEffect(() => {
         // Scroll to bottom when messages change
@@ -76,6 +75,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not send this message.');
             setInput('');
+            cancel();
             setMessages(previous => mergeChatMessages(previous, [data.message]));
             setTimeout(() => bottomRef.current?.scrollIntoView(), 100);
         } catch (e) {
@@ -90,6 +90,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
             const response = await fetch(`/api/chat/${teamId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload }) });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not send.');
+            cancel();
             setMessages(previous => mergeChatMessages(previous, [data.message]));
             setTimeout(() => bottomRef.current?.scrollIntoView(), 100);
             return data as { message: Message };

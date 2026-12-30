@@ -1,14 +1,28 @@
 'use client';
 
+import { useRoomPoll } from '@/components/use-room-poll';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 type Message = { id: string; text: string; userId: string; createdAt: string; user: { name: string } };
 
 export default function DirectRoom({ userId, otherUserId }: { userId: string; otherUserId: string }) {
   const [messages, setMessages] = useState<Message[]>([]); const [text, setText] = useState(''); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [sending, setSending] = useState(false); const bottom = useRef<HTMLDivElement>(null);
-  const load = useCallback(async () => { try { const response = await fetch(`/api/direct/${otherUserId}`); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not load messages.'); setMessages(data.messages); setError(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load messages.'); } finally { setLoading(false); } }, [otherUserId]);
-  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 4000); return () => window.clearInterval(timer); }, [load]);
+  const read = useCallback(async (signal: AbortSignal) => {
+    try {
+      const response = await fetch(`/api/direct/${otherUserId}`, { signal });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load messages.');
+      if (signal.aborted) return;
+      setMessages(data.messages);
+      setError('');
+    } catch (reason) {
+      if (!signal.aborted) setError(reason instanceof Error ? reason.message : 'Could not load messages.');
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  }, [otherUserId]);
+  const { cancel } = useRoomPoll(read, 4000);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
-  async function send(event: FormEvent) { event.preventDefault(); if (!text.trim() || sending) return; setSending(true); setError(''); try { const response = await fetch(`/api/direct/${otherUserId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not send message.'); setText(''); setMessages(current => [...current, data.message]); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not send message.'); } finally { setSending(false); } }
+  async function send(event: FormEvent) { event.preventDefault(); if (!text.trim() || sending) return; setSending(true); setError(''); try { const response = await fetch(`/api/direct/${otherUserId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not send message.'); cancel(); setText(''); setMessages(current => current.some(item => item.id === data.message.id) ? current : [...current, data.message]); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not send message.'); } finally { setSending(false); } }
   return <div className="chat-room direct-room"><div className="messages-area">{loading && <p className="text-center text-muted">Loading…</p>}{!loading && !messages.length && <div className="chat-welcome"><div className="chat-welcome-icon">✦</div><h2>Start the conversation</h2><p>You are friends, so you can message privately here.</p></div>}{messages.map((message, index) => { const isMine = message.userId === userId; const showSender = index === 0 || messages[index - 1].userId !== message.userId; return <div className={`message-row ${isMine ? 'mine' : 'theirs'}`} key={message.id}>{!isMine && showSender && <span className="sender-name"><span className="sender-avatar">{message.user.name.slice(0, 1).toUpperCase()}</span>{message.user.name}</span>}<div className={`bubble ${isMine ? 'bubble-mine' : 'bubble-theirs'}`}>{message.text}</div><span className="timestamp">{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}{isMine && ' · Sent'}</span></div>; })}<div ref={bottom} /></div>{error && <p className="composer-error" role="alert">{error}</p>}<form className="input-area" onSubmit={send}><input className="chat-input" aria-label="Message" maxLength={1000} value={text} onChange={event => setText(event.target.value)} placeholder="Type a message…" disabled={sending} /><button className="chat-send" type="submit" disabled={!text.trim() || sending} aria-label={sending ? 'Sending message' : 'Send message'}>{sending ? '…' : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7Zm-11 11 11-11" /></svg>}</button></form></div>;
 }
