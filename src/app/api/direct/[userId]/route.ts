@@ -26,7 +26,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
   const { userId } = await params;
   const other = await accessFor(session.userId, userId);
   if (!other) return NextResponse.json({ error: 'Only accepted friends can message each other.' }, { status: 403 });
-  const conversation = await conversationFor(session.userId, userId);
+  const participants = conversationParticipants(session.userId, userId);
+  const conversation = await prisma.directConversation.findUnique({
+    where: { participantLowId_participantHighId: participants },
+    select: { id: true },
+  });
+  if (!conversation) return NextResponse.json({ conversationId: null, messages: [], other });
   const messages = await prisma.directMessage.findMany({
     where: { conversationId: conversation.id },
     orderBy: { createdAt: 'asc' },
