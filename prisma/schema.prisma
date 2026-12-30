@@ -254,6 +254,8 @@ model Sermon {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   audienceTeamIds Json?
+
+  @@index([date])
 }
 
 model PodcastEpisode {
@@ -268,6 +270,8 @@ model PodcastEpisode {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   audienceTeamIds Json?
+
+  @@index([publishedAt])
 }
 
 model Article {
@@ -282,6 +286,8 @@ model Article {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   audienceTeamIds Json?
+
+  @@index([publishedAt])
 }
 
 model PastorProfile {
