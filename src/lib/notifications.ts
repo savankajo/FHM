@@ -265,13 +265,28 @@ export async function sendUpcomingEventReminders(now = new Date()) {
     });
     eventCount += events.length;
 
+    const teamEventIds = events.filter(event => event.visibility === 'TEAM').map(event => event.id);
+    const [publicUsers, invitedUsers] = await Promise.all([
+      events.length > teamEventIds.length ? activeUsersForAudience([]) : [],
+      teamEventIds.length ? prisma.user.findMany({
+        where: { accountStatus: 'ACTIVE', eventInvitations: { some: { eventId: { in: teamEventIds } } } },
+        select: {
+          id: true, notificationPreferences: true,
+          eventInvitations: { where: { eventId: { in: teamEventIds } }, select: { eventId: true } },
+          pushDevices: { where: { disabledAt: null }, select: { token: true } },
+        },
+      }) : [],
+    ]);
+    const byEvent = new Map<string, Recipient[]>();
+    for (const user of invitedUsers) {
+      for (const { eventId } of user.eventInvitations) {
+        const group = byEvent.get(eventId) || [];
+        group.push(user);
+        byEvent.set(eventId, group);
+      }
+    }
     for (const event of events) {
-      const recipients = event.visibility === 'TEAM'
-        ? await prisma.user.findMany({
-            where: { accountStatus: 'ACTIVE', eventInvitations: { some: { eventId: event.id } } },
-            select: { id: true, notificationPreferences: true, pushDevices: { where: { disabledAt: null }, select: { token: true } } },
-          })
-        : await activeUsersForAudience([]);
+      const recipients = event.visibility === 'TEAM' ? byEvent.get(event.id) || [] : publicUsers;
       recipientCount += await notifyRecipients(recipients, 'reminders', {
         type: 'REMINDER',
         title: `Coming up: ${event.title}`,
