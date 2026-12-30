@@ -1,5 +1,6 @@
 'use client';
 
+import { PendingMessage } from '@/components/pending-message';
 import { useMessageHistory } from '@/components/use-message-history';
 import { useRoomPoll } from '@/components/use-room-poll';
 import { useState, useRef, useCallback } from 'react';
@@ -58,7 +59,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
         }
     }, [teamId]);
 
-    const { refresh: fetchMessages, cancel } = useRoomPoll(read, 3000);
+    const { refresh: fetchMessages, cancel } = useRoomPoll(read, 3000, sending);
 
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -150,7 +151,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
             <div className="messages-area" ref={area} onScroll={onScroll} style={{ overflowAnchor: 'none' }}>
                 {loading && <p className="text-center text-muted">Loading...</p>}
                 {loadError && <div className="chat-load-error" role="alert"><span>{loadError}</span><button type="button" onClick={() => void fetchMessages(true)}>Try again</button></div>}
-                {!loading && !loadError && messages.length === 0 && (
+                {!loading && !sending && !loadError && messages.length === 0 && (
                     <div className="chat-welcome"><div className="chat-welcome-icon" aria-hidden="true">✦</div><h2>Say hello to the team 👋</h2><p>This is a welcoming space to coordinate, encourage one another, and serve together.</p></div>
                 )}
 
@@ -175,6 +176,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
                         </div>
                     );
                 })}
+                {sending && input.trim() && <PendingMessage text={input.trim()} />}
                 <div ref={bottomRef} />
             </div>
 
@@ -186,7 +188,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
                 <button type="button" className="chat-tool" onClick={() => setShowPoll(value => !value)} aria-label="Create poll">▥</button>
                 <input
                     className="chat-input"
-                    value={input}
+                    value={sending ? '' : input}
                     onChange={e => setInput(e.target.value)}
                     placeholder="Type a message..."
                     dir={directionFor(input)}

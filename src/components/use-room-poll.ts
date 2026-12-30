@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 // Timer ticks never race an active read. User actions supersede stale reads.
-export function useRoomPoll(read: (signal: AbortSignal, showError: boolean) => Promise<void>, interval: number) {
+export function useRoomPoll(read: (signal: AbortSignal, showError: boolean) => Promise<void>, interval: number, paused: boolean) {
     const active = useRef<AbortController | null>(null);
     const cancel = useCallback(() => {
         active.current?.abort();
@@ -21,6 +21,7 @@ export function useRoomPoll(read: (signal: AbortSignal, showError: boolean) => P
     }, [read, cancel]);
 
     useEffect(() => {
+        if (paused) return;
         const resume = () => {
             if (document.hidden || !navigator.onLine) cancel();
             else if (!active.current) void refresh(true);
@@ -39,6 +40,6 @@ export function useRoomPoll(read: (signal: AbortSignal, showError: boolean) => P
             clearInterval(timer);
             cancel();
         };
-    }, [refresh, interval, cancel]);
+    }, [refresh, interval, cancel, paused]);
     return { refresh, cancel };
 }
