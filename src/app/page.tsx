@@ -27,7 +27,7 @@ export default function HomePage() {
   return (
     <Suspense fallback={
       <div className="home-skeleton" role="status" aria-label="Loading Father's Heart Church">
-        <Image src="/logo.png" width={48} height={48} alt="" priority />
+        <Image src="/home-logo.webp" width={48} height={48} alt="" priority />
         <Image src={skeleton} alt="" priority unoptimized />
       </div>
     }>
@@ -114,7 +114,7 @@ async function HomeContent() {
       <header className="home-header">
         <div className="home-logo-area">
           <Image
-            src="/logo.png"
+            src="/home-logo.webp"
             alt="Father's Heart Church Logo"
             className="home-logo-img"
             width={48}
