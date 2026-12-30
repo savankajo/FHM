@@ -147,7 +147,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
   }, [initialChapterId, initialVersion, loadAnnotations, signedIn]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     window.history.replaceState({ ...window.history.state, fhmBibleStage: 'bible' }, '');
     setLoading(true);
     setBooks([]);
@@ -156,10 +156,10 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     setBook(null);
     setChapterId('');
     clearSelection();
-    fetch(`/api/bible/books?version=${version}`)
+    fetch(`/api/bible/books?version=${version}`, { signal: controller.signal })
       .then(async response => { const json = await response.json(); if (!response.ok) throw new Error(json.error); return json; })
       .then(json => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const nextBooks: Book[] = json.data || [];
         setBooks(nextBooks);
         const deepLink = deepLinkRef.current;
@@ -178,20 +178,20 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
           deepLinkRef.current = null;
         }
       })
-      .catch(reason => { if (!cancelled) setError(reason.message); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .catch(reason => { if (!controller.signal.aborted) setError(reason.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => { controller.abort(); };
   }, [version, retry]);
 
   useEffect(() => {
     if (!chapterId || !book) return;
-    let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError('');
-    fetch(`/api/bible/chapter?version=${version}&chapter=${encodeURIComponent(chapterId)}`)
+    fetch(`/api/bible/chapter?version=${version}&chapter=${encodeURIComponent(chapterId)}`, { signal: controller.signal })
       .then(async response => { const json = await response.json(); if (!response.ok) throw new Error(json.error); return json; })
       .then(json => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setChapter(json.data);
         setRecents(previous => {
           const recent = { version, bookId: book.id, chapterId, label: json.data.reference };
@@ -203,9 +203,9 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
         window.fums = window.fums || ((...args) => window.fumsData!.push(args));
         if (json.meta?.fumsToken) window.fums('trackView', json.meta.fumsToken);
       })
-      .catch(reason => { if (!cancelled) setError(reason.message); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .catch(reason => { if (!controller.signal.aborted) setError(reason.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => { controller.abort(); };
   }, [book, chapterId, version]);
 
   useEffect(() => {
