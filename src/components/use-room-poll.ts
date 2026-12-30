@@ -21,11 +21,21 @@ export function useRoomPoll(read: (signal: AbortSignal, showError: boolean) => P
     }, [read, cancel]);
 
     useEffect(() => {
-        void refresh(true);
+        const resume = () => {
+            if (document.hidden || !navigator.onLine) cancel();
+            else if (!active.current) void refresh(true);
+        };
+        resume();
+        document.addEventListener('visibilitychange', resume);
+        window.addEventListener('online', resume);
+        window.addEventListener('offline', resume);
         const timer = window.setInterval(() => {
-            if (!active.current) void refresh();
+            if (!document.hidden && navigator.onLine && !active.current) void refresh();
         }, interval);
         return () => {
+            document.removeEventListener('visibilitychange', resume);
+            window.removeEventListener('online', resume);
+            window.removeEventListener('offline', resume);
             clearInterval(timer);
             cancel();
         };
