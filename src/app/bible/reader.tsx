@@ -115,7 +115,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     try {
       legacy = JSON.parse(localStorage.getItem(NOTES_KEY) || '{}');
       if (!signedIn) setLegacyAnnotations(legacy);
-      setFontSize(Number(localStorage.getItem(FONT_SIZE_KEY)) || 19);
+      setFontSize(Math.min(30, Math.max(15, Number(localStorage.getItem(FONT_SIZE_KEY)) || 19)));
       const recent = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]');
       if (Array.isArray(recent)) setRecents(recent);
       if (!initialChapterId) {
@@ -504,7 +504,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     return () => clearTimeout(timeout);
   }, [selectionStatus]);
 
-  return <div className="bible-live-page">
+  return <div className="bible-live-page" style={{ '--reading-size': `${fontSize}px` } as React.CSSProperties}>
     <header className="bible-live-header">
       <Link href={returnTo} onClick={event => { if (editingVerses && noteDraft !== noteInitial) { event.preventDefault(); requestCloseNote(); } }} aria-label={returnTo === '/profile/bible-notes' ? 'Back to Bible Notes' : 'Close Bible'}>×</Link>
       <div><strong>Bible</strong><span>{BIBLE_VERSIONS[version].name}</span></div>
@@ -577,7 +577,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
         </div>
         {showHighlightColors && <div className="bible-toolbar-colors" aria-label="Highlight selected verses">{COLORS.map(color => <button type="button" key={color || 'none'} className={`color-${color || 'none'}`} disabled={annotationBusy || syncing} onClick={() => void applyHighlight(color)} aria-label={COLOR_LABELS[color]} />)}</div>}
       </div>}
-      <div ref={scriptureRef} className="eb-container bible-scripture" style={{ fontSize: `${fontSize}px` }} dir={version === 'AVD' ? 'rtl' : 'ltr'} aria-label={`${chapter.reference}. Tap verses to select more than one.`} onClick={chooseVerse} onKeyDown={chooseVerseWithKeyboard} lang={version === 'AVD' ? 'ar' : 'en'}><ChapterText html={chapter.content} /></div>
+      <div ref={scriptureRef} className="eb-container bible-scripture" dir={version === 'AVD' ? 'rtl' : 'ltr'} aria-label={`${chapter.reference}. Tap verses to select more than one.`} onClick={chooseVerse} onKeyDown={chooseVerseWithKeyboard} lang={version === 'AVD' ? 'ar' : 'en'}><ChapterText html={chapter.content} /></div>
       <nav className="chapter-nav" aria-label="Chapter navigation">
         <button disabled={chapterIndex <= 0} onClick={() => readPassage(chapters[chapterIndex - 1].id)}>Previous chapter</button>
         <button disabled={chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => readPassage(chapters[chapterIndex + 1].id)}>Next chapter</button>

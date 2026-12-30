@@ -76,14 +76,16 @@
   border-radius: 0;
   box-shadow: none;
   padding: 12px 4px !important;
-  font-size: 1.125rem;
+  font-size: var(--reading-size) !important;
+  line-height: 1.6;
+  text-align: start;
   font-weight: 500;
 }
 .bible-live-page .bible-book-grid button > span { color: var(--text-muted); }
 .bible-live-page .bible-live-picker .bible-chapter-list,
 .bible-live-page .bible-live-picker .bible-verse-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(48px, calc(2.4 * var(--reading-size))), 1fr));
   gap: 8px;
 }
 .bible-live-page .bible-live-picker :is(.bible-chapter-list,.bible-verse-grid) button {
@@ -92,11 +94,12 @@
   padding: 0;
   border-radius: 12px;
   aspect-ratio: auto;
+  font-size: var(--reading-size);
   font-variant-numeric: tabular-nums;
 }
 .bible-live-page .bible-live-picker .bible-chapter-list button span:last-child {
   color: inherit;
-  font-size: 1rem;
+  font-size: inherit;
   font-weight: 500;
 }
 .bible-live-page .page-kicker, .bible-live-page .bible-inline-back {
@@ -135,13 +138,20 @@
   color: var(--ink-accent);
 }
 .bible-live-page .bible-toolbar-colors { justify-content: space-evenly; gap: 4px; }
+.bible-live-page .bible-live-picker h1,
+.bible-live-page .bible-live-reader h1 {
+  font-size: calc(var(--reading-size) + 12px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .bible-live-page .bible-scripture {
+  font-size: var(--reading-size);
   padding: 16px 0;
   border: 0;
   background: transparent;
   box-shadow: none;
 }
-.bible-live-page .bible-scripture .v { color: var(--ink-accent); }
+.bible-live-page .bible-scripture .v { font-size: max(12px, .7em); color: var(--ink-accent); }
 .bible-live-page .bible-scripture [data-verse-id].verse-selected {
   box-shadow: 0 0 0 1px var(--ink-accent);
 }
