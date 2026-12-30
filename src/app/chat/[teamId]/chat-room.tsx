@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingLines } from '@/components/ui/loading-lines';
 import { PendingMessage } from '@/components/pending-message';
 import { useMessageHistory } from '@/components/use-message-history';
 import { useRoomPoll } from '@/components/use-room-poll';
@@ -149,7 +150,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
     return (
         <div className="chat-room">
             <div className="messages-area" ref={area} onScroll={onScroll} style={{ overflowAnchor: 'none' }}>
-                {loading && <p className="text-center text-muted">Loading...</p>}
+                {loading && <LoadingLines label="Loading messages" />}
                 {loadError && <div className="chat-load-error" role="alert"><span>{loadError}</span><button type="button" onClick={() => void fetchMessages(true)}>Try again</button></div>}
                 {!loading && !sending && !loadError && messages.length === 0 && (
                     <div className="chat-welcome"><div className="chat-welcome-icon" aria-hidden="true">✦</div><h2>Say hello to the team 👋</h2><p>This is a welcoming space to coordinate, encourage one another, and serve together.</p></div>

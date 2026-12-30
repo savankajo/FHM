@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingLines } from '@/components/ui/loading-lines';
 import { PendingMessage } from '@/components/pending-message';
 import { useMessageHistory } from '@/components/use-message-history';
 import { useRoomPoll } from '@/components/use-room-poll';
@@ -69,8 +70,8 @@ export default function DirectRoom({ userId, otherUserId }: { userId: string; ot
   return (
     <div className="chat-room direct-room">
       <div className="messages-area" ref={area} onScroll={onScroll} style={{ overflowAnchor: 'none' }}>
-        {loading && <p className="text-center text-muted">Loading…</p>}
-        {!loading && !messages.length && (
+        {loading && <LoadingLines label="Loading messages" />}
+        {!loading && !sending && !messages.length && (
           <div className="chat-welcome">
             <div className="chat-welcome-icon">✦</div>
             <h2>Start the conversation</h2>

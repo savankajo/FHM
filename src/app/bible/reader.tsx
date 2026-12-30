@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingLines } from '@/components/ui/loading-lines';
 import Link from 'next/link';
 import './reading.css';
 import { bookSearchKey, parseDeviceReference } from '@/lib/bible-annotations';
@@ -539,7 +540,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
         })}
     </section>}
     {selectionStatus && <p className={selectionStatus.startsWith('Verse ') ? 'sr-only' : 'reading-feedback'} role="status">{selectionStatus}</p>}
-    {loading && <div className="bible-live-status" role="status">Loading Scripture…</div>}
+    {loading && <LoadingLines label="Loading Scripture" />}
     {error && <div className="bible-live-error" role="alert"><strong>{version} is temporarily unavailable</strong><span>{error === 'API_BIBLE_KEY is not configured' ? 'Choose AVD above to continue reading. The English Bible service still needs its server credential.' : error}</span><button onClick={() => setRetry(value => value + 1)}>Reload books</button></div>}
 
     {!book && !loading && !error && <section className="bible-live-books">
