@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 type Video = { id: string; title: string; date: string; playlist: string; name: string; image: string | null };
 const root = '/sermons-and-podcasts/saturday';
@@ -67,8 +67,23 @@ type Row = { id: string; title: string; meta: string; image: string | null };
 
 function Listing({ title, rows, initial, detail }: { title: string; rows: Row[]; initial: string; detail: boolean }) {
     const [query, setQuery] = useState(initial);
+    const [limit, setLimit] = useState(24);
+    const sentinel = useRef<HTMLDivElement>(null);
     const term = searchKey(query);
     const matches = term ? rows.filter(row => searchKey(row.title).includes(term)) : rows;
+    const hasMore = matches.length > limit;
+    useEffect(() => {
+        if (!hasMore || !sentinel.current) return;
+        if (!('IntersectionObserver' in window)) {
+            setLimit(matches.length);
+            return;
+        }
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) setLimit(count => count + 24);
+        }, { rootMargin: '500px' });
+        observer.observe(sentinel.current);
+        return () => observer.disconnect();
+    }, [hasMore, limit, matches.length]);
     const label = detail ? 'videos' : 'playlists';
     return (
         <div className="media-page">
@@ -85,11 +100,11 @@ function Listing({ title, rows, initial, detail }: { title: string; rows: Row[];
                 </div>
             </header>
             <div className="media-search-wrap">
-                <input className="media-search-input" type="search" value={query} onChange={e => setQuery(e.target.value)}
+                <input className="media-search-input" type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(24); }}
                     placeholder={'Search ' + label} aria-label={'Search ' + label} />
             </div>
             <div className="media-list">
-                {matches.map(row => (
+                {matches.slice(0, limit).map(row => (
                     <Link key={row.id} prefetch={false} onClick={detail ? undefined : navigate}
                         href={(detail ? '/sermons/' : root + '/') + encodeURIComponent(row.id)} className="media-list-card">
                         <Thumbnail image={row.image} />
@@ -101,6 +116,7 @@ function Listing({ title, rows, initial, detail }: { title: string; rows: Row[];
                     </Link>
                 ))}
             </div>
+            {hasMore && <div ref={sentinel} aria-hidden="true" />}
             {!matches.length && <div className="empty-state media-empty-state">
                 <h2>No {label} found</h2>
                 {term && <p>Try another English or Arabic search term.</p>}
