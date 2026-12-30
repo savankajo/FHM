@@ -32,13 +32,27 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
     select: { id: true },
   });
   if (!conversation) return NextResponse.json({ conversationId: null, messages: [], other });
+  const query = new URL(_request.url).searchParams;
+  const before = query.get('before');
+  const beforeId = query.get('beforeId');
+  const date = new Date(before || '');
+  if (before !== null && (!beforeId || !Number.isFinite(date.getTime()))) {
+    return NextResponse.json({ error: 'Invalid message cursor' }, { status: 400 });
+  }
+  const older = before && beforeId ? {
+    AND: [{ OR: [{ createdAt: { lt: date } }, { createdAt: date, id: { lt: beforeId } }] }],
+  } : {};
   const messages = await prisma.directMessage.findMany({
-    where: { conversationId: conversation.id },
-    orderBy: { createdAt: 'asc' },
-    include: { user: { select: { id: true, name: true } } },
-    take: 100,
+    where: {
+      ...older, conversationId: conversation.id },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, text: true, userId: true, createdAt: true, user: { select: { id: true, name: true } } },
+    take: 101,
   });
-  return NextResponse.json({ conversationId: conversation.id, other, messages });
+  const hasOlder = messages.length > 100;
+  if (hasOlder) messages.pop();
+  messages.reverse();
+  return NextResponse.json({ conversationId: conversation.id, other, messages, hasOlder });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {

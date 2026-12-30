@@ -1,7 +1,8 @@
 'use client';
 
+import { useMessageHistory } from '@/components/use-message-history';
 import { useRoomPoll } from '@/components/use-room-poll';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { REPORT_REASONS } from '@/lib/safety-constants';
 import { ChatPoll, mergeChatMessages, parseChatPayload } from '@/lib/chat-message';
 
@@ -17,6 +18,9 @@ interface Message {
 
 export default function ChatRoom({ teamId, userId, userName }: { teamId: string, userId: string, userName: string }) {
     const [messages, setMessages] = useState<Message[]>([]);
+    const [hasOlder, setHasOlder] = useState(false);
+    const { area, onScroll, shown, resetHistory } = useMessageHistory(`/api/chat/${teamId}`, messages, hasOlder);
+
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -42,7 +46,8 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not load team messages.');
             if (signal.aborted) return;
-            setMessages(data.messages);
+            setHasOlder(Boolean(data.hasOlder));
+            setMessages(current => JSON.stringify(current) === JSON.stringify(data.messages) ? current : data.messages);
             setLoadError('');
         } catch (error) {
             if (signal.aborted) return;
@@ -54,11 +59,6 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
     }, [teamId]);
 
     const { refresh: fetchMessages, cancel } = useRoomPoll(read, 3000);
-
-    useEffect(() => {
-        // Scroll to bottom when messages change
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
 
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -75,6 +75,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not send this message.');
             setInput('');
+            resetHistory();
             cancel();
             setMessages(previous => mergeChatMessages(previous, [data.message]));
             setTimeout(() => bottomRef.current?.scrollIntoView(), 100);
@@ -90,6 +91,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
             const response = await fetch(`/api/chat/${teamId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload }) });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not send.');
+            resetHistory();
             cancel();
             setMessages(previous => mergeChatMessages(previous, [data.message]));
             setTimeout(() => bottomRef.current?.scrollIntoView(), 100);
@@ -134,6 +136,7 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
             if (moderationTarget.action === 'block') {
                 setMessages(current => current.filter(message => message.userId !== moderationTarget.message.userId));
             }
+            resetHistory();
             setSafetyNotice(data.message);
             setModerationTarget(null);
             await fetchMessages();
@@ -144,16 +147,16 @@ export default function ChatRoom({ teamId, userId, userName }: { teamId: string,
 
     return (
         <div className="chat-room">
-            <div className="messages-area">
+            <div className="messages-area" ref={area} onScroll={onScroll} style={{ overflowAnchor: 'none' }}>
                 {loading && <p className="text-center text-muted">Loading...</p>}
                 {loadError && <div className="chat-load-error" role="alert"><span>{loadError}</span><button type="button" onClick={() => void fetchMessages(true)}>Try again</button></div>}
                 {!loading && !loadError && messages.length === 0 && (
                     <div className="chat-welcome"><div className="chat-welcome-icon" aria-hidden="true">✦</div><h2>Say hello to the team 👋</h2><p>This is a welcoming space to coordinate, encourage one another, and serve together.</p></div>
                 )}
 
-                {messages.map((msg, index) => {
+                {shown.map((msg, index) => {
                     const isMine = msg.userId === userId;
-                    const showName = index === 0 || messages[index - 1].userId !== msg.userId;
+                    const showName = index === 0 || shown[index - 1].userId !== msg.userId;
 
                     const payload = parseChatPayload(msg.text);
                     if (payload?.kind === 'voice') return null;

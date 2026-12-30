@@ -48,19 +48,33 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tea
   if (!await canAccessTeam(teamId, session.userId, session.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   const blocks = await prisma.userBlock.findMany({ where: { blockerId: session.userId }, select: { blockedId: true } });
+  const query = new URL(_request.url).searchParams;
+  const before = query.get('before');
+  const beforeId = query.get('beforeId');
+  const date = new Date(before || '');
+  if (before !== null && (!beforeId || !Number.isFinite(date.getTime()))) {
+    return NextResponse.json({ error: 'Invalid message cursor' }, { status: 400 });
+  }
+  const older = before && beforeId ? {
+    AND: [{ OR: [{ createdAt: { lt: date } }, { createdAt: date, id: { lt: beforeId } }] }],
+  } : {};
   const messages = await prisma.chatMessage.findMany({
     where: {
+      ...older,
       teamId,
       expiresAt: { gt: new Date() },
       contentType: { not: 'VOICE' },
       userId: { notIn: blocks.map(block => block.blockedId) },
       OR: [{ moderationStatus: 'PUBLISHED' }, { moderationStatus: 'PENDING', userId: session.userId }],
     },
-    orderBy: { createdAt: 'asc' },
-    include: { user: { select: { id: true, name: true } } },
-    take: 50,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, text: true, userId: true, createdAt: true, contentType: true, moderationStatus: true, user: { select: { id: true, name: true } } },
+    take: 51,
   });
-  return NextResponse.json({ messages });
+  const hasOlder = messages.length > 50;
+  if (hasOlder) messages.pop();
+  messages.reverse();
+  return NextResponse.json({ messages, hasOlder });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ teamId: string }> }) {
