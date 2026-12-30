@@ -9,14 +9,12 @@ export const dynamic = 'force-dynamic';
 
 export default async function CalendarPage() {
   const session = await getSession();
-  const userTeams = session ? await prisma.team.findMany({ where: { members: { some: { id: session.userId } } }, select: { id: true } }) : [];
-  const teamIds = userTeams.map(team => team.id);
   const events = await prisma.event.findMany({
     where: session?.role === 'ADMIN' ? undefined : {
       OR: [
         { visibility: 'PUBLIC' },
         { teamScope: null },
-        ...(session ? [{ teams: { some: { id: { in: teamIds } } } }, { invitations: { some: { userId: session.userId } } }] : [])
+        ...(session ? [{ teams: { some: { members: { some: { id: session.userId } } } } }, { invitations: { some: { userId: session.userId } } }] : [])
       ]
     },
     include: { teams: { select: { id: true, name: true } } },

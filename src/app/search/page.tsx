@@ -26,9 +26,8 @@ export default async function SearchPage({
 
     const session = await getSession();
     const isAdmin = session?.role === 'ADMIN';
-    const teams = session ? await prisma.team.findMany({ where: { members: { some: { id: session.userId } } }, select: { id: true } }) : [];
-    const teamIds = teams.map(team => team.id);
-    const [sermons, podcasts, articles] = await Promise.all([
+    const [teams, sermons, podcasts, articles] = await Promise.all([
+        session ? prisma.team.findMany({ where: { members: { some: { id: session.userId } } }, select: { id: true } }) : [],
         prisma.sermon.findMany({
             where: {
                 OR: [
@@ -58,6 +57,8 @@ export default async function SearchPage({
             take: 10
         }),
     ]);
+
+    const teamIds = teams.map(team => team.id);
 
     type SearchResult = {
         id: string;

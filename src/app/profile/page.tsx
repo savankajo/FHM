@@ -20,13 +20,16 @@ export default async function ProfilePage() {
     const session = await getSession();
     if (!session) redirect('/login');
 
-    const user = await prisma.user.findUnique({
+    const [user, { canOpenAdmin }] = await Promise.all([
+        prisma.user.findUnique({
         where: { id: session.userId },
         select: { name: true, email: true }
-    });
+        }),
+        getUserPermissions(session.userId, session.role),
+    ]);
 
     if (!user) redirect('/login');
-    const { canOpenAdmin } = await getUserPermissions(session.userId, session.role);
+
 
     const initials = (user.name.trim() || user.email).split(/\s+/).slice(0, 2)
         .map(word => Array.from(word)[0]).join('').toUpperCase();
