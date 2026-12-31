@@ -5,6 +5,7 @@ import VoteButtons from './vote-buttons';
 import { notFound } from 'next/navigation';
 import RsvpButton from './rsvp-button';
 import InAppLink from '@/components/ui/in-app-link';
+import { CHURCH_ZONE, parseEventTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,7 +82,7 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
                                     </div>
                                     <div>
                                         <div className="loc-name">{loc.name}</div>
-                                        {loc.address && <div className="loc-addr">{loc.address}</div>}
+                                        {loc.address && !(loc.mapUrl && /^https?:\/\//i.test(loc.address.trim())) && <div className="loc-addr">{loc.address}</div>}
                                     </div>
                                 </div>
 
@@ -95,12 +96,13 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
                                             </svg>
                                         </div>
                                         <div className="loc-time">
-                                            {new Date(loc.startTime).toLocaleString([], {
+                                            {parseEventTime(loc.startTime)?.toLocaleString('en-US', {
+                                                timeZone: CHURCH_ZONE,
                                                 weekday: 'short', month: 'short', day: 'numeric',
-                                                hour: '2-digit', minute: '2-digit'
+                                                hour: 'numeric', minute: '2-digit'
                                             })}
                                             {loc.endTime && (
-                                                <> – {new Date(loc.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</>
+                                                <> – {parseEventTime(loc.endTime)?.toLocaleTimeString('en-US', { timeZone: CHURCH_ZONE, hour: 'numeric', minute: '2-digit' })}</>
                                             )}
                                         </div>
                                     </div>

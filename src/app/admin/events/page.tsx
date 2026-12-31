@@ -1,3 +1,4 @@
+import { CHURCH_ZONE, parseEventTime } from '@/lib/calendar';
 import { prisma } from '@/lib/prisma';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -62,7 +63,7 @@ export default async function AdminEventsPage() {
 
                                         {firstLocation?.startTime && (
                                             <div className="text-sm text-gray-500 mb-3">
-                                                {new Date(firstLocation.startTime).toLocaleDateString()} at {new Date(firstLocation.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                {parseEventTime(firstLocation.startTime)?.toLocaleString('en-US', { timeZone: CHURCH_ZONE, dateStyle: 'medium', timeStyle: 'short' })}
                                             </div>
                                         )}
 

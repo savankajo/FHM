@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 export interface AppCalendarEvent {
   id: string;
   title: string;
-  startTime: string;
+  startTime: string; // Church wall time, no zone
   location: string;
   scope: 'PUBLIC' | 'TEAM';
 }
@@ -19,8 +19,7 @@ function keyFor(date: Date) {
 }
 
 function displayTime(event: AppCalendarEvent) {
-  const date = new Date(event.startTime);
-  return event.id === 'saturday' ? date : churchDate(date);
+  return new Date(event.startTime);
 }
 
 export default function CalendarView({ events }: { events: AppCalendarEvent[] }) {
@@ -35,7 +34,7 @@ export default function CalendarView({ events }: { events: AppCalendarEvent[] })
   const byDate = useMemo(() => {
     const map = new Map<string, AppCalendarEvent[]>();
     for (const event of events) {
-      const start = churchDate(new Date(event.startTime));
+      const start = displayTime(event);
       const key = keyFor(start);
       const existing = map.get(key);
       if (existing) existing.push(event);

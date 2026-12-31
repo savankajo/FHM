@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { parseEventTime } from '@/lib/calendar';
 import { canManage } from '@/lib/permissions';
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -13,6 +14,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
         const body = await request.json();
         const { title, description, votingDeadline, locations, audienceTeamIds = [] } = body;
+        const firstLocation = locations?.[0];
 
         const updatedEvent = await prisma.event.update({
             where: { id },
@@ -21,6 +23,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
                 description,
                 votingDeadline: votingDeadline ? new Date(votingDeadline) : null,
                 locations: locations || [],
+                startTime: parseEventTime(firstLocation?.startTime),
+                endTime: parseEventTime(firstLocation?.endTime),
+                location: firstLocation?.name || firstLocation?.address || null,
+                visibility: audienceTeamIds.length ? 'TEAM' : 'PUBLIC',
                 teamScope: audienceTeamIds.length ? 'RESTRICTED' : null,
                 teams: { set: audienceTeamIds.map((id: string) => ({ id })) }
             }

@@ -157,7 +157,7 @@ export default function BibleReader({ signedIn, initialVersion = 'AVD', initialC
     setBook(null);
     setChapterId('');
     clearSelection();
-    fetch(`/api/bible/books?version=${version}`, { signal: controller.signal })
+    fetch(`/api/bible/books?version=${version}&v=2`, { signal: controller.signal })
       .then(async response => { const json = await response.json(); if (!response.ok) throw new Error(json.error); return json; })
       .then(json => {
         if (controller.signal.aborted) return;

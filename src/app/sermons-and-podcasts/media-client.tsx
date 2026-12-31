@@ -45,6 +45,11 @@ function searchKey(text: string) {
     return text.trim().toLowerCase().normalize('NFKD').replace(/[\p{M}ـ]/gu, '').replace(/ٱ/g, 'ا');
 }
 
+// Bilingual titles stay with the English articles.
+function isArabicArticle(article: Article) {
+    return /\p{Script=Arabic}/u.test(article.title) && !/\p{Script=Latin}/u.test(article.title);
+}
+
 function isRestricted(item: Sermon | PodcastEpisode | Article) {
     return Array.isArray(item.audienceTeamIds) && item.audienceTeamIds.length > 0;
 }
@@ -202,7 +207,11 @@ export default function MediaPageClient({ sermons, podcasts, articles, isAdmin }
         ? podcasts.filter(item => searchKey(item.title).includes(podcastQuery))
         : podcasts.slice(0, 3);
     const articleQuery = searchKey(articleSearch);
-    const selectedArticles = articleLanguage === 'ar' ? PUBLISHED_ARABIC_ARTICLES : articles;
+    const selectedArticles = useMemo<Array<Article | PublishedArabicArticle>>(() => {
+        if (articleLanguage === 'en') return articles.filter(article => !isArabicArticle(article));
+        const published = new Set(PUBLISHED_ARABIC_ARTICLES.map(article => searchKey(article.title)));
+        return [...PUBLISHED_ARABIC_ARTICLES, ...articles.filter(article => isArabicArticle(article) && !published.has(searchKey(article.title)))];
+    }, [articleLanguage, articles]);
     const latestArticles = selectedArticles
         .filter(article => !articleQuery || [article.title, article.author, article.summary || ''].some(value => searchKey(value || '').includes(articleQuery)))
         .slice(0, articleQuery ? undefined : 6);

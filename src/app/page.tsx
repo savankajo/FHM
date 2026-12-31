@@ -11,11 +11,13 @@ import PastorSection from '@/components/home/pastor-section';
 import { DEFAULT_PASTORS, PASTOR_PROFILE_IDS } from '@/data/pastors';
 import { getUserPermissions } from '@/lib/permissions';
 import { canSeeAudience } from '@/lib/audience';
+import { CHURCH_ZONE, eventStart } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
 function formatEventDate(date: Date) {
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: CHURCH_ZONE,
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -61,7 +63,7 @@ async function HomeContent() {
         })
       },
       orderBy: { startTime: 'asc' },
-      select: { id: true, title: true, startTime: true, location: true }
+      select: { id: true, title: true, startTime: true, location: true, locations: true }
     }),
     prisma.sermon.findMany({
       orderBy: { date: 'desc' },
@@ -81,6 +83,7 @@ async function HomeContent() {
     }),
   ]);
   const { canOpenAdmin } = permissionResult;
+  const nextEventStart = nextEvent && eventStart(nextEvent);
   const teamIds = teams.map(team => team.id);
   // User has no avatarUrl in schema — prompt if logged in
 
@@ -232,17 +235,17 @@ async function HomeContent() {
         </div>
       </section>
 
-      {nextEvent && nextEvent.startTime && (
+      {nextEvent && nextEventStart && (
         <section className="next-event-strip" aria-labelledby="next-event-title">
           <div className="next-event-date">
-            <span>{new Intl.DateTimeFormat('en-US', { month: 'short' }).format(nextEvent.startTime)}</span>
-            <strong>{new Intl.DateTimeFormat('en-US', { day: 'numeric' }).format(nextEvent.startTime)}</strong>
+            <span>{new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: CHURCH_ZONE }).format(nextEventStart)}</span>
+            <strong>{new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: CHURCH_ZONE }).format(nextEventStart)}</strong>
           </div>
           <div className="next-event-copy">
             <span className="visit-strip-kicker">Next up</span>
             <h2 id="next-event-title" className="next-event-title">{nextEvent.title}</h2>
             <p className="next-event-meta">
-              {formatEventDate(nextEvent.startTime)}
+              {formatEventDate(nextEventStart)}
               {nextEvent.location ? ` · ${nextEvent.location}` : ''}
             </p>
           </div>

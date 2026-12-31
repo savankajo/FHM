@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { parseEventTime } from '@/lib/calendar';
 import { canManage } from '@/lib/permissions';
 import { notifyEventInvitation } from '@/lib/notifications';
 
@@ -18,8 +19,8 @@ export async function POST(request: Request) {
                 description: body.description,
                 votingDeadline: body.votingDeadline,
                 locations: body.locations,
-                startTime: firstLocation?.startTime ? new Date(firstLocation.startTime) : null,
-                endTime: firstLocation?.endTime ? new Date(firstLocation.endTime) : null,
+                startTime: parseEventTime(firstLocation?.startTime),
+                endTime: parseEventTime(firstLocation?.endTime),
                 location: firstLocation?.name || firstLocation?.address || null,
                 visibility: body.audienceTeamIds?.length ? 'TEAM' : 'PUBLIC',
                 teamId: body.audienceTeamIds?.length === 1 ? body.audienceTeamIds[0] : null,

@@ -345,6 +345,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 44px;
   padding: 7px 10px 7px 12px;
   border: 1px solid var(--border-light);
   border-radius: 999px;
@@ -963,7 +964,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1065,7 +1066,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 9px 11px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -4188,6 +4189,7 @@ button {
 }
 
 .loc-addr {
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: var(--text-secondary);
 }
@@ -5297,8 +5299,8 @@ button {
 }
 
 .home-avatar-circle {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: rgba(199, 81, 31, 0.10);
   border: 2px solid rgba(199, 81, 31, 0.25);
