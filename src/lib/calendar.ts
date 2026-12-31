@@ -62,7 +62,9 @@ export function generateICalendarLink(event: CalendarEvent): string {
 
 export function generateOutlookCalendarLink(event: CalendarEvent): string {
     const formatDate = (date: Date) => {
-        return date.toISOString();
+        // Outlook takes no zone, so turn a wall time into the real instant first.
+        const instant = event.wallTimeZone ? parseEventTime(date.toISOString().slice(0, 16))! : date;
+        return instant.toISOString();
     };
 
     const params = new URLSearchParams({

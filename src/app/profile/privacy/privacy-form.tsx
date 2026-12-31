@@ -24,12 +24,12 @@ export default function PrivacyForm() {
     async function submit(formData: FormData) {
         setBusy(true); setMessage('');
         const result = await updatePassword(formData);
-        setMessage(result.error || 'Password updated successfully.');
+        setMessage(result.error || 'Password updated. Your other devices have been signed out.');
         setBusy(false);
     }
     return <form action={submit}>
-        <div className="input-group"><label className="input-label" htmlFor="new-password">New password</label><input id="new-password" className="input" name="password" type="password" minLength={6} required autoComplete="new-password" /></div>
-        <div className="input-group"><label className="input-label" htmlFor="confirm-new-password">Confirm new password</label><input id="confirm-new-password" className="input" name="confirmPassword" type="password" minLength={6} required autoComplete="new-password" /></div>
+        <div className="input-group"><label className="input-label" htmlFor="new-password">New password</label><input id="new-password" className="input" name="password" type="password" minLength={8} required autoComplete="new-password" /></div>
+        <div className="input-group"><label className="input-label" htmlFor="confirm-new-password">Confirm new password</label><input id="confirm-new-password" className="input" name="confirmPassword" type="password" minLength={8} required autoComplete="new-password" /></div>
         <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Updating...' : 'Change Password'}</button>
         {message && <p className="settings-description" role="status">{message}</p>}
     </form>;

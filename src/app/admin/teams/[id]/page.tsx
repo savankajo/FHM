@@ -87,7 +87,7 @@ export default async function AdminTeamDetailsPage({ params }: { params: Promise
                                         <div className="atm-service-card-top">
                                             <div>
                                                 <div className="atm-service-day">
-                                                    {new Date(service.date).toLocaleDateString('en-US', { weekday: 'long' })}
+                                                    {new Date(service.date).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}
                                                 </div>
                                                 <div className="atm-service-title-text">{service.title}</div>
                                             </div>
@@ -99,7 +99,7 @@ export default async function AdminTeamDetailsPage({ params }: { params: Promise
                                             </div>
                                         </div>
                                         <div className="atm-service-datetime">
-                                            {new Date(service.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                                            {new Date(service.date).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })}
                                         </div>
                                     </div>
                                 ))}

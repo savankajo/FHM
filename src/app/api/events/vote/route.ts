@@ -16,9 +16,10 @@ export async function POST(request: Request) {
                 { teams: { some: { members: { some: { id: session.userId } } } } }
             ]
         },
-        select: { id: true }
+        select: { id: true, votingDeadline: true }
     });
     if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    if (event.votingDeadline && event.votingDeadline < new Date()) return NextResponse.json({ error: 'Voting has closed.' }, { status: 409 });
 
     try {
         const vote = await prisma.eventVote.upsert({

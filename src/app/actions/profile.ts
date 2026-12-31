@@ -1,7 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
-import { getSession } from '@/lib/auth';
+import { createSession, getSession, MIN_PASSWORD_LENGTH } from '@/lib/auth';
 import { hash } from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 import { getUgcAccess, moderateAndRecordText } from '@/lib/safety-service';
@@ -26,7 +26,7 @@ export async function updateProfile(formData: FormData) {
     const data: any = { name, email, phone };
 
     if (password) {
-        if (password.length < 6) return { error: 'Password must be at least 6 characters' };
+        if (password.length < MIN_PASSWORD_LENGTH) return { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
         if (password !== confirmPassword) return { error: 'Passwords do not match' };
         data.password = await hash(password, 10);
     }
@@ -36,6 +36,7 @@ export async function updateProfile(formData: FormData) {
             where: { id: session.userId },
             data
         });
+        if (data.password) await createSession(session.userId, session.role, data.password);
         revalidatePath('/profile');
         return { success: true };
     } catch (e: any) {
@@ -50,13 +51,16 @@ export async function updatePassword(formData: FormData) {
 
     const password = String(formData.get('password') || '');
     const confirmPassword = String(formData.get('confirmPassword') || '');
-    if (password.length < 6) return { error: 'Password must be at least 6 characters' };
+    if (password.length < MIN_PASSWORD_LENGTH) return { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
     if (password !== confirmPassword) return { error: 'Passwords do not match' };
 
+    const passwordHash = await hash(password, 10);
     await prisma.user.update({
         where: { id: session.userId },
-        data: { password: await hash(password, 10) },
+        data: { password: passwordHash },
     });
+    // Keep this device signed in; every other session ends.
+    await createSession(session.userId, session.role, passwordHash);
     return { success: true };
 }
 

@@ -35,6 +35,7 @@ function ResetPasswordForm() {
                 body: JSON.stringify({ token, password }),
             });
 
+            if (res.status === 429) throw new Error('Too many attempts. Wait a minute and try again.');
             const data = await res.json();
 
             if (!res.ok) {
@@ -68,7 +69,7 @@ function ResetPasswordForm() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
-                        minLength={6}
+                        minLength={8}
                         placeholder="Enter new password"
                         disabled={!token || Boolean(message)}
                     />
@@ -79,7 +80,7 @@ function ResetPasswordForm() {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
-                        minLength={6}
+                        minLength={8}
                         placeholder="Confirm new password"
                         disabled={!token || Boolean(message)}
                     />

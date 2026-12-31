@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { generateGoogleCalendarLink, generateICalendarLink, generateOutlookCalendarLink } from '@/lib/calendar';
+import { CHURCH_ZONE, generateGoogleCalendarLink, generateICalendarLink, generateOutlookCalendarLink } from '@/lib/calendar';
 
 interface VolunteerButtonProps {
     serviceId: string;
@@ -52,6 +52,7 @@ export default function VolunteerButton({
             location: "Father's Heart Church",
             startTime,
             endTime,
+            wallTimeZone: CHURCH_ZONE, // Service dates hold the typed clock time in their UTC fields
         };
         if (type === 'google') window.open(generateGoogleCalendarLink(event), '_blank');
         else if (type === 'apple') {

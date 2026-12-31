@@ -71,7 +71,7 @@ export async function POST(request: Request) {
             },
         });
 
-        setSessionCookie(response, createSessionToken(user.id, user.role), request);
+        setSessionCookie(response, createSessionToken(user.id, user.role, user.password), request);
         return response;
     } catch (error) {
         console.error('Login error:', error);
