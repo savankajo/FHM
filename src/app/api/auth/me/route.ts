@@ -20,10 +20,13 @@ export async function GET(request: Request) {
             phone: true,
             termsAcceptedVersion: true,
             termsAcceptedAt: true,
+            password: true,
         },
     });
+    if (!user) return NextResponse.json({ user: null });
 
-    const response = NextResponse.json({ user: user ? { ...user, termsAccepted: user.termsAcceptedVersion === CURRENT_TERMS_VERSION, termsVersion: CURRENT_TERMS_VERSION } : null });
-    if (user) setSessionCookie(response, createSessionToken(user.id, user.role), request);
+    const { password, ...profile } = user;
+    const response = NextResponse.json({ user: { ...profile, termsAccepted: user.termsAcceptedVersion === CURRENT_TERMS_VERSION, termsVersion: CURRENT_TERMS_VERSION } });
+    setSessionCookie(response, createSessionToken(user.id, user.role, password), request);
     return response;
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, createSessionToken, setSessionCookie } from '@/lib/auth';
+import { hashPassword, MIN_PASSWORD_LENGTH, createSessionToken, setSessionCookie } from '@/lib/auth';
 import { CURRENT_TERMS_VERSION } from '@/lib/terms';
 import { moderateAndRecordText } from '@/lib/safety-service';
 
@@ -17,6 +17,9 @@ export async function POST(request: Request) {
                 { error: 'Missing required fields' },
                 { status: 400 }
             );
+        }
+        if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+            return NextResponse.json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` }, { status: 400 });
         }
         if (termsAccepted !== true || termsVersion !== CURRENT_TERMS_VERSION) {
             return NextResponse.json({ error: 'You must explicitly accept the current Terms of Use before creating an account.' }, { status: 428 });
@@ -72,7 +75,7 @@ export async function POST(request: Request) {
         });
 
         // Log them in immediately
-        setSessionCookie(response, createSessionToken(user.id, user.role), request);
+        setSessionCookie(response, createSessionToken(user.id, user.role, user.password), request);
         return response;
     } catch (error) {
         console.error('Registration error:', error);

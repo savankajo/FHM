@@ -31,6 +31,7 @@ export default function RegisterPage() {
                 body: JSON.stringify({ name, email, password, phone, termsAccepted, termsVersion: CURRENT_TERMS_VERSION }),
             });
 
+            if (res.status === 429) throw new Error('Too many attempts. Wait a minute and try again.');
             const data = await res.json();
 
             if (!res.ok) {
@@ -87,7 +88,9 @@ export default function RegisterPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
-                        placeholder="••••••••"
+                        minLength={8}
+                        autoComplete="new-password"
+                        placeholder="At least 8 characters"
                     />
 
                     <Button type="submit" disabled={loading} fullWidth>

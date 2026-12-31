@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword } from '@/lib/auth';
+import { hashPassword, MIN_PASSWORD_LENGTH } from '@/lib/auth';
 
 function hashResetToken(token: string) {
     return createHash('sha256').update(token).digest('hex');
@@ -15,8 +15,8 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Reset link is invalid' }, { status: 400 });
         }
 
-        if (typeof password !== 'string' || password.length < 6) {
-            return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
+        if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+            return NextResponse.json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` }, { status: 400 });
         }
 
         const tokenHash = hashResetToken(token);

@@ -24,6 +24,7 @@ export default function ForgotPasswordPage() {
                 body: JSON.stringify({ email }),
             });
 
+            if (res.status === 429) throw new Error('Too many attempts. Wait a minute and try again.');
             const data = await res.json();
 
             if (!res.ok) {

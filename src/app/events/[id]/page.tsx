@@ -147,8 +147,8 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
                 )}
             </div>}
 
-            {/* ── Who's Going ───────────────────────────────── */}
-            <div className="detail-section">
+            {/* ── Who's Going (only team events take votes) ─── */}
+            {(isTeamEvent || yesVotes.length > 0 || maybeVotes.length > 0) && <div className="detail-section">
                 <div className="detail-section-label">
                     Who's Going
                     <span className="going-count">{yesVotes.length}</span>
@@ -195,7 +195,7 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
                         </div>
                     </div>
                 )}
-            </div>
+            </div>}
 
         </div>
     );

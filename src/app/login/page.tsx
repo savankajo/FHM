@@ -29,6 +29,7 @@ export default function LoginPage() {
                 body: JSON.stringify({ email, password, termsAccepted: accepted, termsVersion: CURRENT_TERMS_VERSION }),
             });
 
+            if (res.status === 429) throw new Error('Too many attempts. Wait a minute and try again.');
             const data = await res.json();
 
             if (!res.ok) {
