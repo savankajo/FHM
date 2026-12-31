@@ -1,117 +1,44 @@
-import LazyArtwork from '@/components/media/lazy-artwork';
 import LiveService from '@/components/home/live-service';
-import { Suspense } from 'react';
-import skeleton from '../../ios/App/App/Assets.xcassets/HomeSkeleton.imageset/HomeSkeleton.svg';
 import Link from 'next/link';
 import Image from 'next/image';
-import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import VerseOfTheDayCard from '@/components/home/verse-of-day';
 import PastorSection from '@/components/home/pastor-section';
+import { HomeAdminLink, HomeFeedProvider, HomeFeedSections } from '@/components/home/home-feed';
 import { DEFAULT_PASTORS, PASTOR_PROFILE_IDS } from '@/data/pastors';
-import { getUserPermissions } from '@/lib/permissions';
-import { canSeeAudience } from '@/lib/audience';
-import { CHURCH_ZONE, eventStart } from '@/lib/calendar';
+import { churchWallTime } from '@/lib/calendar';
+import { EMPTY_HOME_FEED, getHomeFeed } from '@/lib/home-feed';
 
-export const dynamic = 'force-dynamic';
+// The iPhone app opens on this page, so it is served ready-made from the CDN instead of being
+// built per visit. It must stay the signed-out version: never read cookies or the session here.
+// Anything personal comes from /api/home once the page is on screen.
+export const dynamic = 'force-static';
+export const revalidate = 60;
 
-function formatEventDate(date: Date) {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: CHURCH_ZONE,
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit'
-  }).format(date);
+async function loadHome() {
+  try {
+    return await Promise.all([
+      getHomeFeed(null),
+      prisma.pastorProfile.findMany({
+        where: { id: { in: [...PASTOR_PROFILE_IDS] } },
+        orderBy: { sortOrder: 'asc' },
+        take: 2,
+        select: { id: true, name: true, role: true, initials: true, imageUrl: true, sortOrder: true }
+      }),
+    ] as const);
+  } catch (error) {
+    // A build may have no database. Live, throw instead so the last good page keeps being served.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw error;
+    return [EMPTY_HOME_FEED, []] as const;
+  }
 }
 
-export default function HomePage() {
-  return (
-    <Suspense fallback={
-      <div className="home-skeleton" role="status" aria-label="Loading Father's Heart Church">
-        <Image src="/home-logo.webp" width={48} height={48} alt="" priority />
-        <Image src={skeleton} alt="" priority unoptimized />
-      </div>
-    }>
-      <HomeContent />
-    </Suspense>
-  );
-}
-
-async function HomeContent() {
-  const session = await getSession();
-  const isAdmin = session?.role === 'ADMIN';
-  const [permissionResult, teams, nextEvent, sermonCandidates, podcastCandidates, pastorProfiles] = await Promise.all([
-    getUserPermissions(session?.userId, session?.role),
-    session ? prisma.team.findMany({
-      where: { members: { some: { id: session.userId } } },
-      select: { id: true }
-    }) : Promise.resolve([]),
-    prisma.event.findFirst({
-      where: {
-        startTime: { gte: new Date() },
-        ...(isAdmin ? {} : {
-          OR: [
-            { visibility: 'PUBLIC' as const },
-            { teamScope: null },
-            ...(session ? [
-              { teams: { some: { members: { some: { id: session.userId } } } } },
-              { invitations: { some: { userId: session.userId } } }
-            ] : [])
-          ]
-        })
-      },
-      orderBy: { startTime: 'asc' },
-      select: { id: true, title: true, startTime: true, location: true, locations: true }
-    }),
-    prisma.sermon.findMany({
-      orderBy: { date: 'desc' },
-      take: 20,
-      select: { id: true, title: true, speaker: true, date: true, videoUrl: true, thumbnailUrl: true, audienceTeamIds: true }
-    }),
-    prisma.podcastEpisode.findMany({
-      orderBy: { publishedAt: 'desc' },
-      take: 20,
-      select: { id: true, title: true, publishedAt: true, thumbnailUrl: true, audienceTeamIds: true }
-    }),
-    prisma.pastorProfile.findMany({
-      where: { id: { in: [...PASTOR_PROFILE_IDS] } },
-      orderBy: { sortOrder: 'asc' },
-      take: 2,
-      select: { id: true, name: true, role: true, initials: true, imageUrl: true, sortOrder: true }
-    }),
-  ]);
-  const { canOpenAdmin } = permissionResult;
-  const nextEventStart = nextEvent && eventStart(nextEvent);
-  const teamIds = teams.map(team => team.id);
-  // User has no avatarUrl in schema — prompt if logged in
-
-  // Fetch Recent Sermons & Podcasts for "Recently Uploaded"
-  const recentSermons = sermonCandidates.filter(item => canSeeAudience(item.audienceTeamIds, teamIds, isAdmin)).slice(0, 2);
-
-  const recentPodcasts = podcastCandidates.filter(item => canSeeAudience(item.audienceTeamIds, teamIds, isAdmin)).slice(0, 1);
+export default async function HomePage() {
+  const [feed, pastorProfiles] = await loadHome();
   const pastors = pastorProfiles.length === 2 ? pastorProfiles : DEFAULT_PASTORS;
 
-  const uploads = [
-    ...recentSermons.map(s => ({
-      ...s,
-      type: 'sermon',
-      url: `/sermons/${s.id}`,
-      thumbnailUrl: s.thumbnailUrl ?? null,
-      uploadedAt: s.date
-    })),
-    ...recentPodcasts.map(p => ({
-      ...p,
-      type: 'podcast',
-      url: `/podcasts/${p.id}`,
-      speaker: 'Podcast',
-      thumbnailUrl: p.thumbnailUrl ?? null,
-      uploadedAt: p.publishedAt
-    }))
-  ].sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime()).slice(0, 3);
-
   return (
+    <HomeFeedProvider initial={feed}>
     <div className="home-page-container">
 
       {/* ── Header ──────────────────────────────────────── */}
@@ -132,9 +59,7 @@ async function HomeContent() {
         </div>
 
         <div className="home-header-actions">
-          {canOpenAdmin && (
-            <Link href="/admin" className="admin-badge">{isAdmin ? 'Admin' : 'Manage'}</Link>
-          )}
+          <HomeAdminLink />
           {/* Profile button — shows "Add Photo" prompt if logged in & no avatar */}
           <Link href="/profile" prefetch={false} className="home-avatar-btn" aria-label="Profile">
             <div className="home-avatar-circle">
@@ -148,7 +73,7 @@ async function HomeContent() {
       </header>
 
       {/* ── Verse of the Day ─────────────────────────────── */}
-      <VerseOfTheDayCard />
+      <VerseOfTheDayCard churchDay={churchWallTime(new Date()).slice(0, 10)} />
 
       <PastorSection pastors={pastors} />
 
@@ -235,82 +160,11 @@ async function HomeContent() {
         </div>
       </section>
 
-      {nextEvent && nextEventStart && (
-        <section className="next-event-strip" aria-labelledby="next-event-title">
-          <div className="next-event-date">
-            <span>{new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: CHURCH_ZONE }).format(nextEventStart)}</span>
-            <strong>{new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: CHURCH_ZONE }).format(nextEventStart)}</strong>
-          </div>
-          <div className="next-event-copy">
-            <span className="visit-strip-kicker">Next up</span>
-            <h2 id="next-event-title" className="next-event-title">{nextEvent.title}</h2>
-            <p className="next-event-meta">
-              {formatEventDate(nextEventStart)}
-              {nextEvent.location ? ` · ${nextEvent.location}` : ''}
-            </p>
-          </div>
-          <Link href={`/events/${nextEvent.id}`} className="next-event-link" aria-label={`View ${nextEvent.title}`}>
-            <span>Details</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </Link>
-        </section>
-      )}
-
-      {/* ── Recently Uploaded ────────────────────────────── */}
-      <section className="recent-section">
-        <div className="section-header">
-          <span className="section-title">Recently Uploaded</span>
-          <Link href="/sermons-and-podcasts" className="section-link">
-            <span>See all</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </Link>
-        </div>
-
-        {uploads.length > 0 ? (
-          <div className="recent-scroll-wrap">
-            {uploads.map((item, i) => (
-              <Link href={item.url} key={i} className="recent-card">
-                <div
-                  className="recent-card-thumb"
-                  style={item.thumbnailUrl ? undefined : {
-                    background: item.type === 'sermon'
-                      ? 'linear-gradient(135deg, #3a1a08, #C7511F)'
-                      : 'linear-gradient(135deg, #1a0830, #7c3aed)'
-                  }}
-                >
-                  {item.thumbnailUrl && <LazyArtwork src={item.thumbnailUrl} />}
-                  {!item.thumbnailUrl && (
-                    <span className="recent-card-thumb-icon">
-                      {item.type === 'sermon' ? '🎥' : '🎧'}
-                    </span>
-                  )}
-                  <div className="recent-card-play">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <polygon points="5,3 19,12 5,21" />
-                    </svg>
-                  </div>
-                </div>
-                <div className="recent-card-info">
-                  <div className="recent-card-title">{item.title}</div>
-                  <div className="recent-card-meta">{item.speaker}</div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="empty-state" style={{ padding: '32px 20px' }}>
-            <div className="empty-state-icon">🎵</div>
-            <p>No recent uploads yet.<br />Check back soon!</p>
-          </div>
-        )}
-      </section>
+      <HomeFeedSections />
 
       {/* Bottom padding for nav */}
       <div style={{ height: '24px' }} />
     </div>
+    </HomeFeedProvider>
   );
 }

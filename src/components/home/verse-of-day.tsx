@@ -193,12 +193,13 @@ const VERSES = [
     },
 ];
 
+function verseIndexFor(year: number, month: number, day: number) {
+    return Math.round((Date.UTC(year, month, day) - Date.UTC(year, 0, 0)) / 86400000) % VERSES.length;
+}
+
 function getTodayVerseIndex() {
     const now = new Date();
-    const start = new Date(now.getFullYear(), 0, 0);
-    const diff = now.getTime() - start.getTime();
-    const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
-    return dayOfYear % VERSES.length;
+    return verseIndexFor(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 function formatDate(date: Date) {
@@ -209,9 +210,11 @@ function formatDate(date: Date) {
     });
 }
 
-export default function VerseOfTheDayCard() {
-    const [verseIndex, setVerseIndex] = useState(0);
-    const [today, setToday] = useState('');
+export default function VerseOfTheDayCard({ churchDay }: { churchDay: string }) {
+    // Start on today's verse in Surrey so the first paint doesn't show another one.
+    const [year, month, day] = churchDay.split('-').map(Number);
+    const [verseIndex, setVerseIndex] = useState(() => verseIndexFor(year, month - 1, day));
+    const [today, setToday] = useState(() => formatDate(new Date(year, month - 1, day)));
 
     useEffect(() => {
         setVerseIndex(getTodayVerseIndex());
