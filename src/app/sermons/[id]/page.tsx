@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { canSeeAudience } from '@/lib/audience';
+import { stripSermonCollection } from '@/lib/media-metadata';
 import VideoPlayer from '@/components/media/video-player';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,8 @@ export default async function SermonDetailPage({ params }: { params: Promise<{ i
     const videoUrl = ensureAbsoluteUrl(sermon.videoUrl);
     const legacyId = videoUrl?.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/)?.[1];
     const videoId = sermon.videoId || legacyId;
+
+    const notes = stripSermonCollection(sermon.notes);
 
     return (
         <div className="content-shell">
@@ -71,10 +74,10 @@ export default async function SermonDetailPage({ params }: { params: Promise<{ i
                 </div>
             )}
 
-            {sermon.notes && (
+            {notes && (
                 <div className="mt-8 p-5 bg-gray-50 rounded-xl border border-gray-200">
                     <h3 className="font-bold text-gray-900 mb-2">Notes</h3>
-                    <p className="whitespace-pre-wrap text-gray-700 text-sm leading-relaxed">{sermon.notes}</p>
+                    <p className="whitespace-pre-wrap text-gray-700 text-sm leading-relaxed">{notes}</p>
                 </div>
             )}
         </div>

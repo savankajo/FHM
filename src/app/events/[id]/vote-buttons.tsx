@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { generateGoogleCalendarLink, generateICalendarLink, generateOutlookCalendarLink } from '@/lib/calendar';
+import { generateGoogleCalendarLink, generateICalendarLink, generateOutlookCalendarLink, parseEventTime } from '@/lib/calendar';
 
 interface VoteButtonsProps {
     eventId: string;
@@ -63,8 +63,8 @@ export default function VoteButtons({
                 title: `${eventTitle} - FHM Church`,
                 description: `Event at ${firstLocation.name}`,
                 location: firstLocation.address || firstLocation.name,
-                startTime: new Date(firstLocation.startTime),
-                endTime: new Date(firstLocation.endTime),
+                startTime: parseEventTime(firstLocation.startTime)!,
+                endTime: parseEventTime(firstLocation.endTime)!,
             };
         } else {
             const deadlineDate = new Date(votingDeadline!);

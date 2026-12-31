@@ -2,7 +2,7 @@ import './schedule.css';
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
-import { CHURCH_ZONE, nextSaturdayAtOne, generateGoogleCalendarLink, generateICalendarLink } from '@/lib/calendar';
+import { CHURCH_ZONE, churchWallTime, eventStart, nextSaturdayAtOne, generateGoogleCalendarLink, generateICalendarLink } from '@/lib/calendar';
 import CalendarView, { AppCalendarEvent } from './calendar-view';
 
 export const dynamic = 'force-dynamic';
@@ -48,10 +48,10 @@ export default async function CalendarPage() {
       </div>
     </div>
     <CalendarView events={events.flatMap(event => {
-      const locations = Array.isArray(event.locations) ? event.locations as Array<{name?: string; startTime?: string}> : [];
-      const start = event.startTime || (locations[0]?.startTime ? new Date(locations[0].startTime) : null);
+      const locations = Array.isArray(event.locations) ? event.locations as Array<{name?: string}> : [];
+      const start = eventStart(event);
       if (!start) return [];
-      return [{ id: event.id, title: event.title, startTime: start.toISOString(), location: event.location || locations[0]?.name || 'Location shared in event details', scope: event.visibility === 'TEAM' || event.teamScope ? 'TEAM' : 'PUBLIC' } satisfies AppCalendarEvent];
+      return [{ id: event.id, title: event.title, startTime: churchWallTime(start), location: event.location || locations[0]?.name || 'Location shared in event details', scope: event.visibility === 'TEAM' || event.teamScope ? 'TEAM' : 'PUBLIC' } satisfies AppCalendarEvent];
     })} />
     {!session && <section className="guest-calendar-note"><strong>Part of a ministry team?</strong><p>Sign in to see private team invitations and registration.</p><Link href="/login" className="btn btn-secondary btn-sm">Sign in</Link></section>}
   </div>;
